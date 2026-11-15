@@ -815,7 +815,8 @@ main {
 }
 .floor-toggle button,
 .floor-zoom button,
-.floor-toggle-btn {
+.floor-toggle-btn,
+.floor-orbit button {
   min-height: 48px;
   min-width: 48px;
   padding: 0.45rem 0.95rem;
@@ -825,7 +826,8 @@ main {
   font-weight: 800;
   cursor: pointer;
 }
-.floor-zoom button {
+.floor-zoom button,
+.floor-orbit button {
   font-size: 1.4rem;
   line-height: 1;
 }
@@ -868,15 +870,21 @@ main {
   border-radius: 4px;
   flex: 0 0 auto;
 }
-.floor-swatch-washer { background: #f7fbfe; border: 2px solid #24567f; }
-.floor-swatch-dryer { background: #e7eef6; border: 2px solid #5d7590; }
-.floor-swatch-door { background: #1b6fbf; border: 2px solid #1b6fbf; }
-.floor-swatch-20 { background: #d7f3ff; border: 2px solid #1d6eae; }
-.floor-swatch-30 { background: #c9f6ea; border: 2px solid #1c7a68; }
-.floor-swatch-40 { background: #c5dcff; border: 2px solid #2457a8; }
-.floor-swatch-45 { background: #ffe3a8; border: 2px solid #8a6232; }
-.floor-swatch-60 { background: #ffd0bf; border: 2px solid #a14d32; }
-.floor-swatch-dryer-price { background: #e4dff8; border: 2px solid #5b4d86; }
+.floor-swatch-white { background: #fbfcfe; border: 2px solid #cfd6dd; }
+.floor-swatch-grey { background: #b7c1c9; border: 2px solid #8d98a2; }
+.floor-swatch-selected { background: #3ef0e0; border: 2px solid #0e9e94; }
+.floor-orbit[hidden] { display: none; }
+.floor-orbit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.orbit-side {
+  min-width: 5.6rem;
+  text-align: center;
+  font-weight: 800;
+  color: #e7f3ff;
+}
 .floor-scroll {
   overflow-x: auto;
   overflow-y: hidden;
@@ -897,45 +905,42 @@ main {
 }
 #floorSvg text { font-family: "Nunito", sans-serif; }
 #floorSvg .machine { cursor: pointer; }
-#floorSvg .machine-body {
-  fill: #fbfdff;
-  stroke: #24567f;
-  stroke-width: 1.6;
+#floorSvg .machine.tone-white .machine-body {
+  fill: #fbfcfe;
+  stroke: #cfd6dd;
+  stroke-width: 1.2;
 }
-#floorSvg .machine.is-dryer .machine-body {
-  fill: #e7eef6;
-  stroke: #5d7590;
+#floorSvg .machine.tone-grey .machine-body {
+  fill: #b7c1c9;
+  stroke: #8d98a2;
+  stroke-width: 1.2;
 }
-#floorSvg .machine-door {
-  fill: #d7ebf8;
-  stroke: #8fb4d4;
-  stroke-width: 1.4;
+#floorSvg:not(.is-tilted) .machine-rim {
+  fill: none;
+  stroke: #d5dbe3;
+  stroke-width: 2.4;
+  pointer-events: none;
 }
-#floorSvg .door-bar { fill: #1b6fbf; pointer-events: none; }
-#floorSvg .machine:hover .machine-body,
-#floorSvg .machine:focus-visible .machine-body { stroke: #0d5aaa; stroke-width: 2.4; }
+#floorSvg:not(.is-tilted) .machine-glass {
+  fill: #1b2430;
+  stroke: none;
+  pointer-events: none;
+}
+#floorSvg:not(.is-tilted) .cab-panel { fill: #2c343c; }
+#floorSvg .machine-number { fill: #1a5fbf; }
 #floorSvg .machine.is-selected .machine-body {
-  fill: #d9edfb;
-  stroke: #0d5aaa;
-  stroke-width: 3;
+  fill: #3ef0e0;
+  stroke: #3ef0e0;
+  stroke-width: 1;
 }
-#floorSvg .machine.is-dryer.is-selected .machine-body { fill: #d4e4f4; }
-#floorSvg.show-prices .machine.size-20 .machine-body { fill: #d7f3ff; stroke: #1d6eae; }
-#floorSvg.show-prices .machine.size-30 .machine-body { fill: #c9f6ea; stroke: #1c7a68; }
-#floorSvg.show-prices .machine.size-40 .machine-body { fill: #c5dcff; stroke: #2457a8; }
-#floorSvg.show-prices .machine.size-45 .machine-body { fill: #ffe3a8; stroke: #8a6232; }
-#floorSvg.show-prices .machine.size-60 .machine-body { fill: #ffd0bf; stroke: #a14d32; }
-#floorSvg.show-prices .machine.size-dryer .machine-body { fill: #e4dff8; stroke: #5b4d86; }
-#floorSvg.show-prices .machine.is-selected .machine-body,
-#floorSvg.show-prices .machine.is-dryer.is-selected .machine-body {
-  stroke: #0a2d55;
-  stroke-width: 3;
-}
-#floorSvg.is-tilted .machine.is-selected .machine-door {
-  stroke: #0a2d55;
-  stroke-width: 3;
-}
-#floorSvg .machine:focus-visible { outline: 2px solid #0d5aaa; outline-offset: 2px; }
+#floorSvg .machine.is-selected .cab-top { fill: #8dfff2; stroke: none; }
+#floorSvg .machine.is-selected .cab-front { fill: #3ef0e0; stroke: none; }
+#floorSvg .machine.is-selected .cab-side { fill: #14d0c2; stroke: none; }
+#floorSvg .machine.is-selected .cab-base { fill: #0e9e94; stroke: none; }
+#floorSvg .machine.is-selected .cab-panel { fill: #064842; stroke: none; }
+#floorSvg .machine.is-selected .machine-number { fill: #08342f; }
+#floorSvg .machine.is-selected { filter: none; }
+#floorSvg .machine:focus-visible { outline: 2px solid #9ad8ff; outline-offset: 2px; }
 .floor-swipe {
   margin: 0.55rem 0 0;
   color: #9ec3de;
@@ -1133,24 +1138,21 @@ main {
           <button type="button" id="viewTilted" aria-pressed="false">Tilted</button>
         </div>
         <button type="button" class="floor-toggle-btn" id="showPrices" aria-pressed="false">Show prices</button>
+        <div class="floor-orbit" id="orbitControls" hidden>
+          <button type="button" id="orbitLeft" aria-label="Turn left">‹</button>
+          <span class="orbit-side" id="orbitSide">Front</span>
+          <button type="button" id="orbitRight" aria-label="Turn right">›</button>
+        </div>
         <div class="floor-zoom" role="group" aria-label="Map zoom">
           <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
           <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
         </div>
       </div>
       <ul class="floor-legend" id="floorLegend">
-        <li><span class="floor-swatch floor-swatch-washer" aria-hidden="true"></span> Washer</li>
-        <li><span class="floor-swatch floor-swatch-dryer" aria-hidden="true"></span> Dryer pocket, 30 lb</li>
-        <li><span class="floor-swatch floor-swatch-door" aria-hidden="true"></span> Blue bar is the door side</li>
-      </ul>
-      <ul class="floor-legend" id="floorPriceLegend" hidden>
-        <li><span class="floor-swatch floor-swatch-20" aria-hidden="true"></span> 20 lb</li>
-        <li><span class="floor-swatch floor-swatch-30" aria-hidden="true"></span> 30 lb</li>
-        <li><span class="floor-swatch floor-swatch-40" aria-hidden="true"></span> 40 lb</li>
-        <li><span class="floor-swatch floor-swatch-45" aria-hidden="true"></span> 45 lb</li>
-        <li><span class="floor-swatch floor-swatch-60" aria-hidden="true"></span> 60 lb</li>
-        <li><span class="floor-swatch floor-swatch-dryer-price" aria-hidden="true"></span> Dryer, 30 lb</li>
-        <li><span class="floor-swatch floor-swatch-door" aria-hidden="true"></span> Door</li>
+        <li><span class="floor-swatch floor-swatch-white" aria-hidden="true"></span> White washer, 1 to 4</li>
+        <li><span class="floor-swatch floor-swatch-grey" aria-hidden="true"></span> Grey washer</li>
+        <li><span class="floor-swatch floor-swatch-white" aria-hidden="true"></span> White dryer</li>
+        <li><span class="floor-swatch floor-swatch-selected" aria-hidden="true"></span> Selected.</li>
       </ul>
     </div>
     <p class="floor-fallback" id="floorFallback">Open this page in a browser to see the floor plan.</p>

@@ -16,6 +16,8 @@
   var showPrices = false;
   var selectedId = null;
   var zoom = 1;
+  var yaw = 0;
+  var orbitFrame = 0;
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   if (!svg || !floor || !machines.length) {
@@ -113,9 +115,9 @@
   }
 
   function machineClass(machine) {
-    var size = machine.type === "dryer" ? "size-dryer" : "size-" + machine.sizeLb;
+    var tone = machine.type === "dryer" || machine.paintedNumber <= 4 ? "tone-white" : "tone-grey";
     var kind = machine.type === "dryer" ? " is-dryer" : "";
-    return "machine " + size + kind;
+    return "machine " + tone + kind;
   }
 
   function ariaLabel(machine) {
@@ -125,17 +127,6 @@
     if (machine.stackPosition === "bottom") pocket = " Bottom pocket.";
     var size = machine.sizeLb ? machine.sizeLb + " pound " : "";
     return kind + " " + machine.paintedNumber + ". " + size + machine.brand + "." + pocket + " " + whereText(machine) + " " + priceSentence(machine) + " " + paySentence(machine);
-  }
-
-  function doorBar(x, y, w, h, facing) {
-    var inset = Math.min(w, h) * 0.2;
-    if (facing === "front") {
-      return { x: x + inset, y: y + h - 7, w: w - inset * 2, h: 7 };
-    }
-    if (facing === "back") {
-      return { x: x + inset, y: y, w: w - inset * 2, h: 7 };
-    }
-    return { x: x, y: y + inset, w: 7, h: h - inset * 2 };
   }
 
   function arm(node, machine) {
@@ -148,7 +139,8 @@
     node.setAttribute("tabindex", "0");
     node.setAttribute("aria-pressed", "false");
     node.setAttribute("aria-label", label);
-    node.addEventListener("click", function () {
+    node.addEventListener("click", function (event) {
+      event.stopPropagation();
       select(machine.id);
     });
     node.addEventListener("keydown", function (event) {
@@ -160,6 +152,22 @@
   }
 
   function drawFlatRoom() {
+    var defs = el("defs");
+    var pattern = el("pattern", {
+      id: "flatTiles",
+      width: 40,
+      height: 40,
+      patternUnits: "userSpaceOnUse"
+    });
+    pattern.appendChild(el("rect", { width: 40, height: 40, fill: "#e6eef3" }));
+    pattern.appendChild(el("path", {
+      d: "M40 0 H0 V40",
+      fill: "none",
+      stroke: "#d2dde5",
+      "stroke-width": 1
+    }));
+    defs.appendChild(pattern);
+    svg.appendChild(defs);
     svg.appendChild(el("rect", {
       x: 0, y: 0, width: 1000, height: 1320, fill: "#f4f8fd"
     }));
@@ -177,7 +185,7 @@
       width: floor.floor.w,
       height: floor.floor.h,
       rx: 4,
-      fill: "#e7f2fb"
+      fill: "url(#flatTiles)"
     }));
   }
 
@@ -263,12 +271,49 @@
   }
 
   function drawChair(item) {
-    var fill = item.variant === "black" ? "#243044" : "#2f8fe0";
-    var stroke = item.variant === "black" ? "#101820" : "#1d6eae";
-    svg.appendChild(el("rect", {
-      x: item.x, y: item.y, width: item.w, height: item.h, rx: 12,
-      fill: fill, stroke: stroke, "stroke-width": 1.5
-    }));
+    var group = el("g", { "pointer-events": "none" });
+    var x = item.x;
+    var y = item.y;
+    var w = item.w;
+    var h = item.h;
+    if (item.variant === "black") {
+      group.appendChild(el("rect", {
+        x: x + 12, y: y + 2, width: w - 24, height: h * 0.58, rx: 10, fill: "#1b406c"
+      }));
+      group.appendChild(el("rect", {
+        x: x, y: y + 8, width: 16, height: h * 0.62, rx: 8, fill: "#214e80"
+      }));
+      group.appendChild(el("rect", {
+        x: x + w - 16, y: y + 8, width: 16, height: h * 0.62, rx: 8, fill: "#214e80"
+      }));
+      group.appendChild(el("rect", {
+        x: x + 6, y: y + h * 0.42, width: w - 12, height: h * 0.58, rx: 14, fill: "#142c4e"
+      }));
+      group.appendChild(el("rect", {
+        x: x + 18, y: y + h * 0.5, width: w - 36, height: 5, rx: 2, fill: "#7eadd8"
+      }));
+      group.appendChild(el("line", {
+        x1: x + w / 2, y1: y + h * 0.56, x2: x + w / 2, y2: y + h - 6,
+        stroke: "#0b1c33", "stroke-width": 1.2
+      }));
+      group.appendChild(el("line", {
+        x1: x + w * 0.32, y1: y + h * 0.58, x2: x + w * 0.32, y2: y + h - 8,
+        stroke: "#0b1c33", "stroke-width": 1
+      }));
+      group.appendChild(el("line", {
+        x1: x + w * 0.68, y1: y + h * 0.58, x2: x + w * 0.68, y2: y + h - 8,
+        stroke: "#0b1c33", "stroke-width": 1
+      }));
+    } else {
+      group.appendChild(el("rect", {
+        x: x, y: y + 4, width: 12, height: h - 8, rx: 5, fill: "#1d6eae"
+      }));
+      group.appendChild(el("rect", {
+        x: x + 8, y: y + 7, width: w - 12, height: h - 14, rx: 10,
+        fill: "#3aa0ef", stroke: "#1d6eae", "stroke-width": 1
+      }));
+    }
+    svg.appendChild(group);
   }
 
   function drawTable(item) {
@@ -360,26 +405,43 @@
     parent.appendChild(tag);
   }
 
+  function facingPanel(machine, x, y, w, h) {
+    var t = 7;
+    if (machine.facing === "front") return { x: x + 6, y: y + h - t, w: w - 12, h: t };
+    if (machine.facing === "back") return { x: x + 6, y: y, w: w - 12, h: t };
+    return { x: x, y: y + 6, w: t, h: h - 12 };
+  }
+
   function drawWasher(machine) {
     var group = el("g", { class: machineClass(machine) });
-    var bar = doorBar(machine.x, machine.y, machine.w, machine.h, machine.facing);
     var cx = machine.x + machine.w / 2;
-    var cy = machine.y + machine.h / 2 + (machine.facing === "back" ? 4 : 0);
-    var tagY = machine.facing === "back" ? machine.y + 22 : machine.y + machine.h - 18;
+    var cy = machine.y + machine.h / 2;
+    var radius = Math.min(machine.w, machine.h) * 0.24;
+    var panel = facingPanel(machine, machine.x, machine.y, machine.w, machine.h);
+    var tagY = machine.facing === "back" ? machine.y + 20 : machine.y + machine.h - 16;
     group.appendChild(el("rect", {
       class: "machine-body",
       x: machine.x, y: machine.y, width: machine.w, height: machine.h, rx: 8
     }));
     group.appendChild(el("circle", {
-      class: "machine-door",
+      class: "machine-rim",
       cx: cx,
       cy: cy,
-      r: Math.min(machine.w, machine.h) * 0.22
+      r: radius
+    }));
+    group.appendChild(el("circle", {
+      class: "machine-glass",
+      cx: cx,
+      cy: cy,
+      r: radius * 0.72
+    }));
+    group.appendChild(el("rect", {
+      class: "cab-panel",
+      x: panel.x, y: panel.y, width: panel.w, height: panel.h, rx: 2
     }));
     addText(group, String(machine.paintedNumber), cx, cy + 5, {
       class: "machine-number",
       "text-anchor": "middle",
-      fill: "#0c3058",
       "font-size": 18,
       "font-weight": 800,
       "pointer-events": "none"
@@ -393,10 +455,6 @@
       "pointer-events": "none"
     });
     drawPriceTag(group, machine, cx, tagY, "middle");
-    group.appendChild(el("rect", {
-      class: "door-bar",
-      x: bar.x, y: bar.y, width: bar.w, height: bar.h, rx: 2
-    }));
     arm(group, machine);
     svg.appendChild(group);
   }
@@ -413,24 +471,34 @@
     var half = top.h / 2;
     drawPocket(top, top.x, top.y, top.w, half, true);
     drawPocket(bottom, top.x, top.y + half, top.w, half, false);
-    var bar = doorBar(top.x, top.y, top.w, top.h, top.facing);
-    var marker = el("rect", {
-      class: "door-bar",
-      x: bar.x, y: bar.y, width: bar.w, height: bar.h, rx: 2,
-      "pointer-events": "none"
-    });
-    svg.appendChild(marker);
   }
 
   function drawPocket(machine, x, y, w, h, isTop) {
     var group = el("g", { class: machineClass(machine) });
     var second = isTop ? "top" : "bottom";
     if (showPrices) second = "$0.25";
+    var doorX = x + 16;
+    var doorY = y + h / 2;
+    var doorR = Math.min(14, h * 0.32);
     group.appendChild(el("rect", {
       class: "machine-body",
       x: x, y: y, width: w, height: h,
       rx: 6
     }));
+    group.appendChild(el("circle", {
+      class: "machine-rim",
+      cx: doorX, cy: doorY, r: doorR
+    }));
+    group.appendChild(el("circle", {
+      class: "machine-glass",
+      cx: doorX, cy: doorY, r: doorR * 0.68
+    }));
+    if (isTop) {
+      group.appendChild(el("rect", {
+        class: "cab-panel",
+        x: x + 2, y: y + h - 7, width: w - 4, height: 6, rx: 1
+      }));
+    }
     addText(group, String(machine.paintedNumber), x + w / 2 + 4, y + h * 0.42, {
       class: "machine-number",
       "text-anchor": "middle",
@@ -485,7 +553,26 @@
     frame.scrollLeft += box.left - frameBox.left - (frameBox.width - box.width) / 2;
   }
 
-  function select(id) {
+  function clearSelection() {
+    var nodes = svg.querySelectorAll(".machine");
+    var chips = list ? list.querySelectorAll("button") : [];
+    var i;
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].classList.remove("is-selected");
+      nodes[i].setAttribute("aria-pressed", "false");
+    }
+    for (i = 0; i < chips.length; i++) {
+      chips[i].classList.remove("is-selected");
+      chips[i].setAttribute("aria-pressed", "false");
+    }
+    selectedId = null;
+    if (!detailKicker) return;
+    detailKicker.textContent = "Machines";
+    detailTitle.textContent = "Select a washer or dryer";
+    detailCopy.textContent = "The number, size, brand, and price show here.";
+  }
+
+  function showSelection(id, allowScroll) {
     var machine = findMachine(id);
     var nodes;
     var chips;
@@ -514,7 +601,16 @@
     detailTitle.textContent = (machine.type === "washer" ? "Washer " : "Dryer ") + machine.paintedNumber;
     facts = machine.sizeLb ? machine.sizeLb + " lb. " + machine.brand + "." : machine.brand + ".";
     detailCopy.textContent = facts + " " + whereText(machine) + " " + priceSentence(machine) + " " + paySentence(machine);
-    scrollIntoFrame(id);
+    if (allowScroll !== false) scrollIntoFrame(id);
+  }
+
+  function select(id) {
+    if (!findMachine(id)) return;
+    if (selectedId === id) {
+      clearSelection();
+      return;
+    }
+    showSelection(id);
   }
 
   function chipLabel(machine) {
@@ -581,21 +677,13 @@
 
   document.addEventListener("keydown", function (event) {
     if (event.key !== "Escape") return;
-    var nodes = svg.querySelectorAll(".machine");
-    var chips = list ? list.querySelectorAll("button") : [];
-    var i;
-    for (i = 0; i < nodes.length; i++) {
-      nodes[i].classList.remove("is-selected");
-      nodes[i].setAttribute("aria-pressed", "false");
-    }
-    for (i = 0; i < chips.length; i++) {
-      chips[i].classList.remove("is-selected");
-      chips[i].setAttribute("aria-pressed", "false");
-    }
-    selectedId = null;
-    detailKicker.textContent = "Machines";
-    detailTitle.textContent = "Select a washer or dryer";
-    detailCopy.textContent = "The number, size, brand, and price show here.";
+    clearSelection();
+  });
+
+  svg.addEventListener("click", function (event) {
+    var node = event.target;
+    if (node && node.closest && node.closest(".machine")) return;
+    clearSelection();
   });
 
   function clearSvg() {
@@ -607,426 +695,783 @@
     drawFlatRoom();
     drawFixtures();
     drawMachines();
+    var marker = el("g", { class: "front-marker", "pointer-events": "none" });
+    marker.appendChild(el("line", {
+      x1: 760, y1: 1188, x2: 760, y2: 1258,
+      stroke: "#0d5aaa", "stroke-width": 4, "stroke-linecap": "round"
+    }));
+    marker.appendChild(el("polygon", {
+      points: "760,1274 748,1252 772,1252",
+      fill: "#0d5aaa"
+    }));
+    addText(marker, "Front of store", 760, 1172, {
+      "text-anchor": "middle",
+      fill: "#0d5aaa",
+      "font-size": 15,
+      "font-weight": 800
+    });
+    svg.appendChild(marker);
   }
 
-  var ISO_X = 0.86;
-  var ISO_Y = 0.46;
+  var CX = floor.floor.x + floor.floor.w / 2;
+  var CY = floor.floor.y + floor.floor.h / 2;
+  var queue = [];
 
   function project(x, y, z) {
+    var dx = x - CX;
+    var dy = y - CY;
+    var rad = yaw * Math.PI / 180;
+    var cos = Math.cos(rad);
+    var sin = Math.sin(rad);
+    var right = dx * cos - dy * sin;
+    var near = dx * sin + dy * cos;
     return {
-      x: (x - y) * ISO_X,
-      y: (x + y) * ISO_Y - z
+      x: right,
+      y: near * 0.34 - z,
+      near: near
     };
   }
 
-  function lerpPoint(a, b, t) {
-    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+  function cameraNear() {
+    var rad = yaw * Math.PI / 180;
+    return { x: Math.sin(rad), y: Math.cos(rad) };
   }
 
-  function midPoint(a, b) {
-    return lerpPoint(a, b, 0.5);
+  function faceVisible(normal) {
+    var n;
+    if (normal[2] > 0) return true;
+    n = cameraNear();
+    return normal[0] * n.x + normal[1] * n.y > 0.08;
   }
 
-  function polyPoints(points) {
+  function toAttr(projected) {
     var i;
     var parts = [];
-    for (i = 0; i < points.length; i++) {
-      parts.push(points[i].x.toFixed(1) + "," + points[i].y.toFixed(1));
+    for (i = 0; i < projected.length; i++) {
+      parts.push(projected[i].x.toFixed(1) + "," + projected[i].y.toFixed(1));
     }
     return parts.join(" ");
   }
 
-  function boxCorners(x, y, w, h, z) {
-    return {
-      p00: project(x, y, 0),
-      p10: project(x + w, y, 0),
-      p11: project(x + w, y + h, 0),
-      p01: project(x, y + h, 0),
-      t00: project(x, y, z),
-      t10: project(x + w, y, z),
-      t11: project(x + w, y + h, z),
-      t01: project(x, y + h, z)
-    };
-  }
-
-  function tierColors(machine) {
-    var row;
-    if (!showPrices) {
-      if (machine && machine.type === "dryer") {
-        return { front: "#e7eef6", side: "#d3dee8", top: "#f4f7fb", stroke: "#5d7590" };
-      }
-      return { front: "#fbfdff", side: "#d7e6f3", top: "#f7fbfe", stroke: "#24567f" };
+  function faceStyle(role, face, paints) {
+    var n;
+    var dot;
+    if (role === "base") {
+      return { cls: "cab-base", fill: face.name === "top" ? paints.baseTop : paints.base };
     }
-    row = {
-      20: ["#d7f3ff", "#b9e2f8", "#eef9ff", "#1d6eae"],
-      30: ["#c9f6ea", "#a6e4d4", "#e7fbf5", "#1c7a68"],
-      40: ["#c5dcff", "#a9c6f5", "#e7f0ff", "#2457a8"],
-      45: ["#ffe3a8", "#f3cf86", "#fff4d8", "#8a6232"],
-      60: ["#ffd0bf", "#f3b39a", "#ffe8df", "#a14d32"]
-    };
-    if (!machine || machine.type === "dryer") row = ["#e4dff8", "#cdc6ee", "#f4f1fc", "#5b4d86"];
-    else row = row[machine.sizeLb];
-    return { front: row[0], side: row[1], top: row[2], stroke: row[3] };
-  }
-
-  function addFace(parent, points, fill, stroke, className) {
-    parent.appendChild(el("polygon", {
-      class: className,
-      points: polyPoints(points),
-      fill: fill,
-      stroke: stroke,
-      "stroke-width": 1.2,
-      "stroke-linejoin": "round"
-    }));
-  }
-
-  function drawPrism(parent, corners, colors) {
-    addFace(parent, [corners.p00, corners.p01, corners.t01, corners.t00], colors.side, colors.stroke, "machine-side");
-    addFace(parent, [corners.p01, corners.p11, corners.t11, corners.t01], colors.front, colors.stroke, "machine-front");
-    addFace(parent, [corners.t00, corners.t10, corners.t11, corners.t01], colors.top, colors.stroke, "machine-top");
-  }
-
-  function doorFace(corners, facing) {
-    if (facing === "back") return null;
-    if (facing === "into-room") {
-      return [corners.p00, corners.p01, corners.t01, corners.t00];
+    if (role === "panel") {
+      return { cls: "cab-panel", fill: face.name === "top" ? paints.panelTop : paints.panel };
     }
-    return [corners.p01, corners.p11, corners.t11, corners.t01];
+    if (face.name === "top") return { cls: "cab-top", fill: paints.top };
+    n = cameraNear();
+    dot = face.normal[0] * n.x + face.normal[1] * n.y;
+    if (dot > 0.55) return { cls: "cab-front", fill: paints.front };
+    return { cls: "cab-side", fill: paints.side };
   }
 
-  function faceCenter(points) {
-    return {
-      x: (points[0].x + points[1].x + points[2].x + points[3].x) / 4,
-      y: (points[0].y + points[1].y + points[2].y + points[3].y) / 4
-    };
-  }
-
-  function splitFace(points) {
-    var midA = midPoint(points[0], points[3]);
-    var midB = midPoint(points[1], points[2]);
-    return {
-      lower: [points[0], points[1], midB, midA],
-      upper: [midA, midB, points[2], points[3]]
-    };
-  }
-
-  function drawDoorMark(parent, at, radius) {
-    parent.appendChild(el("circle", {
-      class: "machine-door",
-      cx: at.x,
-      cy: at.y,
-      r: radius,
-      "pointer-events": "none"
-    }));
-  }
-
-  function drawPanel(parent, at) {
-    parent.appendChild(el("rect", {
-      class: "machine-panel",
-      x: at.x - 9,
-      y: at.y - 5,
-      width: 18,
-      height: 9,
-      rx: 2,
-      fill: "#143a5c",
-      "pointer-events": "none"
-    }));
-    parent.appendChild(el("circle", {
-      cx: at.x - 3,
-      cy: at.y,
-      r: 1.3,
-      fill: "#9ad8ff",
-      "pointer-events": "none"
-    }));
-    parent.appendChild(el("circle", {
-      cx: at.x + 3,
-      cy: at.y,
-      r: 1.3,
-      fill: "#9ad8ff",
-      "pointer-events": "none"
-    }));
-  }
-
-  function drawIsoWasher(machine) {
-    var z = 64;
-    var colors = tierColors(machine);
-    var corners = boxCorners(machine.x, machine.y, machine.w, machine.h, z);
-    var face = doorFace(corners, machine.facing);
-    var group = el("g", { class: machineClass(machine) });
-    var doorAt;
-    var panelAt;
-    var numberAt;
-    var topCenter;
-    drawPrism(group, corners, colors);
-    if (face) {
-      doorAt = lerpPoint(faceCenter(face), midPoint(face[0], face[1]), 0.2);
-      panelAt = lerpPoint(faceCenter(face), midPoint(face[3], face[2]), 0.45);
-      panelAt = { x: panelAt.x + 12, y: panelAt.y };
-      numberAt = doorAt;
-    } else {
-      topCenter = faceCenter([corners.t00, corners.t10, corners.t11, corners.t01]);
-      doorAt = lerpPoint(midPoint(corners.t00, corners.t10), topCenter, 0.35);
-      panelAt = { x: doorAt.x + 16, y: doorAt.y + 8 };
-      numberAt = doorAt;
-    }
-    drawDoorMark(group, doorAt, 12);
-    drawPanel(group, panelAt);
-    addText(group, String(machine.paintedNumber), numberAt.x, numberAt.y + 4, {
-      "text-anchor": "middle",
-      fill: "#0c3058",
-      "font-size": 13,
-      "font-weight": 800,
-      "pointer-events": "none"
-    });
-    topCenter = faceCenter([corners.t00, corners.t10, corners.t11, corners.t01]);
-    drawPriceTag(group, machine, topCenter.x, topCenter.y - 8, "middle");
-    group.appendChild(el("polygon", {
-      points: polyPoints([corners.t00, corners.t10, corners.t11, corners.t01]),
-      fill: "transparent"
-    }));
-    if (face) {
-      group.appendChild(el("polygon", {
-        points: polyPoints(face),
-        fill: "transparent"
-      }));
-    }
-    arm(group, machine);
-    svg.appendChild(group);
-  }
-
-  function drawIsoPocket(machine, facePoints, radius, extraPoints) {
-    var center = faceCenter(facePoints);
-    var group = el("g", { class: machineClass(machine) });
-    var panelAt = lerpPoint(center, midPoint(facePoints[3], facePoints[2]), 0.55);
-    group.appendChild(el("polygon", {
-      class: "machine-hit",
-      points: polyPoints(facePoints),
-      fill: "transparent"
-    }));
-    if (extraPoints) {
-      group.appendChild(el("polygon", {
-        points: polyPoints(extraPoints),
-        fill: "transparent"
-      }));
-    }
-    drawDoorMark(group, center, radius);
-    drawPanel(group, { x: panelAt.x + 11, y: panelAt.y });
-    addText(group, String(machine.paintedNumber), center.x, center.y + 4, {
-      "text-anchor": "middle",
-      fill: "#0c3058",
-      "font-size": 12,
-      "font-weight": 800,
-      "pointer-events": "none"
-    });
-    drawPriceTag(group, machine, center.x + 28, center.y - 16, "middle");
-    arm(group, machine);
-    svg.appendChild(group);
-  }
-
-  function drawIsoStack(parts) {
-    var top = null;
-    var bottom = null;
+  function appendBox(group, x, y, w, h, z0, z1, paints, role) {
+    var faces = [
+      { name: "top", normal: [0, 0, 1], corners: [[x, y, z1], [x + w, y, z1], [x + w, y + h, z1], [x, y + h, z1]] },
+      { name: "south", normal: [0, 1, 0], corners: [[x, y + h, z0], [x + w, y + h, z0], [x + w, y + h, z1], [x, y + h, z1]] },
+      { name: "north", normal: [0, -1, 0], corners: [[x + w, y, z0], [x, y, z0], [x, y, z1], [x + w, y, z1]] },
+      { name: "east", normal: [1, 0, 0], corners: [[x + w, y + h, z0], [x + w, y, z0], [x + w, y, z1], [x + w, y + h, z1]] },
+      { name: "west", normal: [-1, 0, 0], corners: [[x, y, z0], [x, y + h, z0], [x, y + h, z1], [x, y, z1]] }
+    ];
+    var drawn = [];
     var i;
-    var colors;
-    var corners;
+    var k;
     var face;
-    var halves;
-    var body;
-    for (i = 0; i < parts.length; i++) {
-      if (parts[i].stackPosition === "top") top = parts[i];
-      if (parts[i].stackPosition === "bottom") bottom = parts[i];
+    var projected;
+    var nearSum;
+    var style;
+    for (i = 0; i < faces.length; i++) {
+      face = faces[i];
+      if (!faceVisible(face.normal)) continue;
+      projected = [];
+      nearSum = 0;
+      for (k = 0; k < face.corners.length; k++) {
+        projected.push(project(face.corners[k][0], face.corners[k][1], face.corners[k][2]));
+        nearSum += projected[projected.length - 1].near;
+      }
+      style = faceStyle(role, face, paints);
+      drawn.push({ near: nearSum / projected.length, projected: projected, fill: style.fill, cls: style.cls });
     }
-    if (!top || !bottom) return;
-    colors = tierColors(top);
-    corners = boxCorners(top.x, top.y, top.w, top.h, 132);
-    face = doorFace(corners, top.facing) || [corners.p00, corners.p01, corners.t01, corners.t00];
-    halves = splitFace(face);
-    body = el("g", { "pointer-events": "none" });
-    drawPrism(body, corners, colors);
-    svg.appendChild(body);
-    drawIsoPocket(bottom, halves.lower, 9);
-    drawIsoPocket(top, halves.upper, 9, [corners.t00, corners.t10, corners.t11, corners.t01]);
-  }
-
-  function fixtureColors(item) {
-    if (item.variant === "soap") return { front: "#f8e7a8", side: "#e4d08a", top: "#fff6d4", stroke: "#c6a24a", text: "#5c4a12" };
-    if (item.variant === "change") return { front: "#d9ebf8", side: "#c3d9ec", top: "#eef6fc", stroke: "#6f9bbd", text: "#143a5c" };
-    if (item.variant === "black") return { front: "#243044", side: "#1a2433", top: "#314158", stroke: "#101820", text: "#fff" };
-    if (item.variant === "blue") return { front: "#2f8fe0", side: "#1d6eae", top: "#67b0ee", stroke: "#1d6eae", text: "#fff" };
-    if (item.variant === "wood") return { front: "#c4925a", side: "#a87540", top: "#ddb07a", stroke: "#8a6232", text: "#fff" };
-    return { front: "#f4f7fb", side: "#d5e0ea", top: "#ffffff", stroke: "#8aa4bb", text: "#143a5c" };
-  }
-
-  function drawIsoBox(x, y, w, h, z, colors, label) {
-    var corners = boxCorners(x, y, w, h, z);
-    var group = el("g", { "pointer-events": "none" });
-    var topCenter;
-    drawPrism(group, corners, colors);
-    if (label) {
-      topCenter = faceCenter([corners.t00, corners.t10, corners.t11, corners.t01]);
-      addText(group, label, topCenter.x, topCenter.y + 4, {
-        "text-anchor": "middle",
-        fill: colors.text,
-        "font-size": label.length > 10 ? 11 : 13,
-        "font-weight": 800
-      });
+    drawn.sort(function (a, b) { return a.near - b.near; });
+    for (i = 0; i < drawn.length; i++) {
+      group.appendChild(el("polygon", {
+        class: drawn[i].cls,
+        points: toAttr(drawn[i].projected),
+        fill: drawn[i].fill
+      }));
     }
-    svg.appendChild(group);
   }
 
-  function drawIsoCounter(item) {
-    var right = item.x + item.shortW;
-    var longLeft = right - item.longW;
-    var bottom = item.y + item.longH;
-    var bend = bottom - item.shortH;
-    var colors = { front: "#fffdf8", side: "#f3e6d2", top: "#fffaf2", stroke: "#b8894f", text: "#6a4b22" };
-    drawIsoBox(longLeft, item.y, item.longW, item.longH, 36, colors, "Service");
-    drawIsoBox(item.x, bend, longLeft - item.x, item.shortH, 36, colors, "");
+  function worldPoly(points, attrs) {
+    var projected = [];
+    var i;
+    var node;
+    for (i = 0; i < points.length; i++) projected.push(project(points[i][0], points[i][1], points[i][2]));
+    node = el("polygon", attrs);
+    node.setAttribute("points", toAttr(projected));
+    return node;
   }
 
-  function drawIsoDoor(item) {
-    var wallBottom = floor.room.y + floor.room.h;
-    var hingeX = item.x;
-    var radius = item.w;
-    var leafA = project(hingeX, wallBottom, 0);
-    var leafB = project(hingeX, wallBottom + radius, 8);
-    var steps;
-    var points;
-    var angle;
-    var spot;
-    var d;
-    svg.appendChild(el("line", {
-      x1: leafA.x, y1: leafA.y, x2: leafB.x, y2: leafB.y,
-      stroke: "#1a4468", "stroke-width": 2, "pointer-events": "none"
-    }));
-    points = [];
-    for (steps = 0; steps <= 8; steps++) {
-      angle = (Math.PI / 2) * (steps / 8);
-      spot = project(hingeX + Math.cos(angle) * radius, wallBottom + Math.sin(angle) * radius, 0);
-      points.push(spot.x.toFixed(1) + "," + spot.y.toFixed(1));
+  function enqueue(near, node) {
+    queue.push({ near: near, node: node });
+  }
+
+  function footprintNear(x, y, w, h, bias) {
+    return project(x + w / 2, y + h / 2, 0).near + (bias || 0);
+  }
+
+  function fitOrbit() {
+    var box = svg.getBBox();
+    var pad = 56;
+    var cx = box.x + box.width / 2;
+    var cy = box.y + box.height / 2;
+    var side = Math.max(box.width, box.height) + pad * 2;
+    svg.setAttribute("viewBox", (cx - side / 2) + " " + (cy - side / 2) + " " + side + " " + side);
+  }
+
+  function cabinetPaint(machine) {
+    if (machine.type === "dryer" || machine.paintedNumber <= 4) {
+      return {
+        top: "#ffffff", front: "#e7edf2", side: "#c3ced6",
+        base: "#2b3136", baseTop: "#3c444b",
+        panel: "#2c343c", panelTop: "#454e57"
+      };
     }
-    d = "M " + points.join(" L ");
-    svg.appendChild(el("path", {
-      d: d,
-      fill: "none",
-      stroke: "#1d6eae",
-      "stroke-width": 1.5,
-      "stroke-dasharray": "5 4",
+    return {
+      top: "#dce3e8", front: "#aeb8c0", side: "#7f8c96",
+      base: "#23282c", baseTop: "#343b41",
+      panel: "#2c343c", panelTop: "#4a545e"
+    };
+  }
+
+  function doorSpec(machine, z) {
+    var x = machine.x;
+    var y = machine.y;
+    var w = machine.w;
+    var h = machine.h;
+    if (machine.facing === "front") {
+      return { axis: "y", fixed: y + h, c1: x + w / 2, z: z, normal: [0, 1, 0] };
+    }
+    if (machine.facing === "back") {
+      return { axis: "y", fixed: y, c1: x + w / 2, z: z, normal: [0, -1, 0] };
+    }
+    return { axis: "x", fixed: x, c1: y + h / 2, z: z, normal: [-1, 0, 0] };
+  }
+
+  function addDisc(group, spec, radius, fill, className, shift) {
+    var steps = 20;
+    var i;
+    var a;
+    var x;
+    var y;
+    var z;
+    var parts = [];
+    var along = shift || 0;
+    var lift = (shift || 0) * 0.6;
+    for (i = 0; i < steps; i++) {
+      a = (i / steps) * Math.PI * 2;
+      if (spec.axis === "y") {
+        x = spec.c1 + Math.cos(a) * radius + along;
+        y = spec.fixed;
+        z = spec.z + Math.sin(a) * radius + lift;
+      } else {
+        x = spec.fixed;
+        y = spec.c1 + Math.cos(a) * radius + along;
+        z = spec.z + Math.sin(a) * radius + lift;
+      }
+      parts.push(project(x, y, z));
+    }
+    group.appendChild(el("polygon", {
+      class: className,
+      points: toAttr(parts),
+      fill: fill,
       "pointer-events": "none"
     }));
   }
 
-  function drawTiltedFixture(item) {
-    var colors;
-    if (item.kind === "box") {
-      colors = fixtureColors(item);
-      drawIsoBox(item.x, item.y, item.w, item.h, 46, colors, item.label);
-    } else if (item.kind === "counter") {
-      drawIsoCounter(item);
-    } else if (item.kind === "chair") {
-      colors = fixtureColors(item);
-      drawIsoBox(item.x, item.y, item.w, item.h, 28, colors, "");
-    } else if (item.kind === "table") {
-      colors = fixtureColors(item);
-      drawIsoBox(item.x, item.y, item.w, item.h, 18, colors, "");
-    } else if (item.kind === "windows") {
-      drawIsoBox(item.x, item.y, item.w, item.h, 14, {
-        front: "#c5e4f7", side: "#a9d3ee", top: "#e7f6fd", stroke: "#7eafd0", text: "#143a5c"
-      }, "");
-    } else if (item.kind === "door") {
-      drawIsoDoor(item);
-    } else if (item.kind === "label") {
-      var spot = project(item.x, item.y, 20);
-      addText(svg, item.text, spot.x, spot.y, {
-        "text-anchor": item.anchor || "middle",
-        fill: "#1a4468",
-        "font-size": item.size || 14,
-        "font-weight": 800,
-        "pointer-events": "none"
-      });
+  function numberSpot(machine, doorZ, topZ) {
+    var spec = doorSpec(machine, doorZ);
+    var n = cameraNear();
+    var faces;
+    var i;
+    var dot;
+    var bestDot = 0.08;
+    var best = null;
+    if (faceVisible(spec.normal)) {
+      return {
+        x: spec.axis === "y" ? spec.c1 : spec.fixed,
+        y: spec.axis === "y" ? spec.fixed : spec.c1,
+        z: doorZ
+      };
     }
+    faces = [
+      { normal: [0, 1, 0], x: machine.x + machine.w / 2, y: machine.y + machine.h, z: doorZ },
+      { normal: [0, -1, 0], x: machine.x + machine.w / 2, y: machine.y, z: doorZ },
+      { normal: [1, 0, 0], x: machine.x + machine.w, y: machine.y + machine.h / 2, z: doorZ },
+      { normal: [-1, 0, 0], x: machine.x, y: machine.y + machine.h / 2, z: doorZ }
+    ];
+    for (i = 0; i < faces.length; i++) {
+      dot = faces[i].normal[0] * n.x + faces[i].normal[1] * n.y;
+      if (dot > bestDot) {
+        bestDot = dot;
+        best = faces[i];
+      }
+    }
+    if (best) return { x: best.x, y: best.y, z: best.z };
+    return { x: machine.x + machine.w / 2, y: machine.y + machine.h / 2, z: topZ };
   }
 
-  function depthOf(x, y, w, h) {
-    return (y + (h || 0) / 2) - (x + (w || 0) / 2);
+  function addReadout(group, machine, spot) {
+    var p = project(spot.x, spot.y, spot.z);
+    var text;
+    var width;
+    var tag;
+    addText(group, String(machine.paintedNumber), p.x, p.y + 5, {
+      class: "machine-number",
+      "text-anchor": "middle",
+      "font-size": 15,
+      "font-weight": 800,
+      "pointer-events": "none"
+    });
+    if (!showPrices) return;
+    text = priceTagText(machine);
+    if (!text) return;
+    width = Math.max(42, text.length * 6.2 + 10);
+    tag = el("g", { class: "price-tag", "pointer-events": "none" });
+    tag.appendChild(el("rect", {
+      x: p.x - width / 2,
+      y: p.y - 24,
+      width: width,
+      height: 14,
+      rx: 3,
+      fill: "#0c3058"
+    }));
+    addText(tag, text, p.x, p.y - 13, {
+      "text-anchor": "middle",
+      fill: "#ffffff",
+      "font-size": 10,
+      "font-weight": 800
+    });
+    group.appendChild(tag);
   }
 
-  function paintBackdrop() {
-    var box = svg.getBBox();
-    var pad = 36;
-    var vx = box.x - pad;
-    var vy = box.y - pad;
-    var vw = box.width + pad * 2;
-    var vh = box.height + pad * 2;
-    var bg = el("rect", { x: vx, y: vy, width: vw, height: vh, fill: "#f4f8fd" });
-    svg.insertBefore(bg, svg.firstChild);
-    svg.setAttribute("viewBox", vx + " " + vy + " " + vw + " " + vh);
+  function panelBox(machine, zTop) {
+    var depth = Math.min(12, machine.h * 0.2);
+    var x = machine.x;
+    var y = machine.y;
+    var w = machine.w;
+    var h = machine.h;
+    if (machine.facing === "front") return { x: x + 3, y: y + h - depth, w: w - 6, h: depth, z0: zTop, z1: zTop + 3.2 };
+    if (machine.facing === "back") return { x: x + 3, y: y, w: w - 6, h: depth, z0: zTop, z1: zTop + 3.2 };
+    return { x: x, y: y + 3, w: depth, h: h - 6, z0: zTop, z1: zTop + 3.2 };
   }
 
-  function drawTilted() {
-    var jobs = [];
+  function drawOrbitWasher(machine) {
+    var paints = cabinetPaint(machine);
+    var group = el("g", { class: machineClass(machine) });
+    var body0 = 8;
+    var body1 = 56;
+    var spec;
+    var radius;
+    var panel;
+    var reader;
+    appendBox(group, machine.x, machine.y, machine.w, machine.h, 0, body0, paints, "base");
+    appendBox(group, machine.x, machine.y, machine.w, machine.h, body0, body1, paints, "body");
+    panel = panelBox(machine, body1);
+    appendBox(group, panel.x, panel.y, panel.w, panel.h, panel.z0, panel.z1, paints, "panel");
+    reader = {
+      x: panel.x + panel.w * 0.72,
+      y: panel.y + panel.h * 0.25,
+      w: Math.max(6, panel.w * 0.16),
+      h: Math.max(4, panel.h * 0.5)
+    };
+    appendBox(group, reader.x, reader.y, reader.w, reader.h, panel.z1, panel.z1 + 1.2, {
+      top: "#9ad8ff", front: "#143044", side: "#143044",
+      base: "#143044", baseTop: "#9ad8ff", panel: "#143044", panelTop: "#9ad8ff"
+    }, "panel");
+    spec = doorSpec(machine, 32);
+    if (faceVisible(spec.normal)) {
+      radius = Math.min(machine.w, machine.h) * 0.25;
+      addDisc(group, spec, radius, "#e6ebf0", "machine-rim", 0);
+      addDisc(group, spec, radius * 0.74, "#1b2430", "machine-glass", 0);
+      addDisc(group, spec, radius * 0.28, "rgba(255,255,255,0.45)", "machine-glass", -radius * 0.2);
+    }
+    addReadout(group, machine, numberSpot(machine, 30, body1 + 4));
+    arm(group, machine);
+    enqueue(footprintNear(machine.x, machine.y, machine.w, machine.h, 1), group);
+  }
+
+  function drawOrbitStack(top, bottom) {
+    var paints = cabinetPaint(top);
+    var x = top.x;
+    var y = top.y;
+    var w = top.w;
+    var h = top.h;
+    var base1 = 8;
+    var low1 = 58;
+    var high1 = 112;
+    var lower = el("g", { class: machineClass(bottom) });
+    var upper = el("g", { class: machineClass(top) });
+    var spec;
+    var radius = Math.min(w, h) * 0.2;
+    appendBox(lower, x, y, w, h, 0, base1, paints, "base");
+    appendBox(lower, x, y, w, h, base1, low1, paints, "body");
+    spec = doorSpec(bottom, (base1 + low1) / 2);
+    if (faceVisible(spec.normal)) {
+      addDisc(lower, spec, radius, "#e6ebf0", "machine-rim", 0);
+      addDisc(lower, spec, radius * 0.72, "#1b2430", "machine-glass", 0);
+      addDisc(lower, spec, radius * 0.26, "rgba(255,255,255,0.4)", "machine-glass", -radius * 0.18);
+    }
+    addReadout(lower, bottom, numberSpot(bottom, (base1 + low1) / 2, low1));
+    arm(lower, bottom);
+    appendBox(upper, x, y, w, h, low1, high1, paints, "body");
+    appendBox(upper, x - 2, y + 5, 9, h - 10, low1 - 1, low1 + 14, paints, "panel");
+    spec = doorSpec(top, low1 + (high1 - low1) * 0.62);
+    if (faceVisible(spec.normal)) {
+      addDisc(upper, spec, radius, "#e6ebf0", "machine-rim", 0);
+      addDisc(upper, spec, radius * 0.72, "#1b2430", "machine-glass", 0);
+      addDisc(upper, spec, radius * 0.26, "rgba(255,255,255,0.4)", "machine-glass", -radius * 0.18);
+    }
+    addReadout(upper, top, numberSpot(top, low1 + (high1 - low1) * 0.62, high1));
+    arm(upper, top);
+    enqueue(footprintNear(x, y, w, h, 1), lower);
+    enqueue(footprintNear(x, y, w, h, 2), upper);
+  }
+
+  function drawOrbitMachines() {
     var stacks = {};
     var order = [];
     var i;
     var machine;
-    var item;
-    var roomCorners;
-    var floorCorners;
-    roomCorners = boxCorners(floor.room.x, floor.room.y, floor.room.w, floor.room.h, 0);
-    floorCorners = boxCorners(floor.floor.x, floor.floor.y, floor.floor.w, floor.floor.h, 2);
-    svg.appendChild(el("polygon", {
-      points: polyPoints([roomCorners.t00, roomCorners.t10, roomCorners.t11, roomCorners.t01]),
-      fill: "#1a4468"
-    }));
-    svg.appendChild(el("polygon", {
-      points: polyPoints([floorCorners.t00, floorCorners.t10, floorCorners.t11, floorCorners.t01]),
-      fill: "#e7f2fb"
-    }));
-    for (i = 0; i < fixtures.length; i++) {
-      item = fixtures[i];
-      jobs.push({
-        depth: depthOf(item.x || 0, item.y || floor.room.y + floor.room.h, item.w || item.shortW || 0, item.h || item.longH || 0),
-        item: item
-      });
-    }
+    var parts;
+    var top;
+    var bottom;
     for (i = 0; i < machines.length; i++) {
       machine = machines[i];
-      if (machine.stack) {
+      if (!machine.stack) {
+        drawOrbitWasher(machine);
+      } else {
         if (!stacks[machine.stack]) {
           stacks[machine.stack] = [];
           order.push(machine.stack);
         }
         stacks[machine.stack].push(machine);
-      } else {
-        jobs.push({
-          depth: depthOf(machine.x, machine.y, machine.w, machine.h),
-          machine: machine
-        });
       }
     }
     for (i = 0; i < order.length; i++) {
-      machine = stacks[order[i]][0];
-      jobs.push({
-        depth: depthOf(machine.x, machine.y, machine.w, machine.h),
-        stack: stacks[order[i]]
-      });
+      parts = stacks[order[i]];
+      top = parts[0].stackPosition === "top" ? parts[0] : parts[1];
+      bottom = parts[0].stackPosition === "bottom" ? parts[0] : parts[1];
+      drawOrbitStack(top, bottom);
     }
-    jobs.sort(function (a, b) { return a.depth - b.depth; });
-    for (i = 0; i < jobs.length; i++) {
-      if (jobs[i].item) drawTiltedFixture(jobs[i].item);
-      else if (jobs[i].stack) drawIsoStack(jobs[i].stack);
-      else drawIsoWasher(jobs[i].machine);
+  }
+
+  function wallBlocks(nx, ny) {
+    var n = cameraNear();
+    return nx * n.x + ny * n.y > 0.42;
+  }
+
+  function addWallRun(x, y, w, h, alongX) {
+    var wood = {
+      top: "#e0c08a", front: "#c4925a", side: "#a87540",
+      base: "#8a6232", baseTop: "#e0c08a", panel: "#c4925a", panelTop: "#e0c08a"
+    };
+    var blue = {
+      top: "#4ea0e4", front: "#1b6fbf", side: "#165a9c",
+      base: "#124e88", baseTop: "#4ea0e4", panel: "#1b6fbf", panelTop: "#4ea0e4"
+    };
+    var span = alongX ? w : h;
+    var step = 150;
+    var i;
+    var chunk;
+    var nx;
+    var ny;
+    var nw;
+    var nh;
+    var group;
+    for (i = 0; i < span; i += step) {
+      chunk = Math.min(step, span - i);
+      if (alongX) {
+        nx = x + i;
+        ny = y;
+        nw = chunk;
+        nh = h;
+      } else {
+        nx = x;
+        ny = y + i;
+        nw = w;
+        nh = chunk;
+      }
+      group = el("g", { "pointer-events": "none" });
+      appendBox(group, nx, ny, nw, nh, 0, 30, wood, "base");
+      appendBox(group, nx, ny, nw, nh, 30, 86, blue, "body");
+      enqueue(footprintNear(nx, ny, nw, nh), group);
     }
-    paintBackdrop();
+  }
+
+  function drawWalls() {
+    var room = floor.room;
+    if (!wallBlocks(0, -1)) addWallRun(room.x, room.y, room.w, 16, true);
+    if (!wallBlocks(-1, 0)) addWallRun(room.x, room.y, 16, room.h, false);
+    if (!wallBlocks(1, 0)) addWallRun(room.x + room.w - 16, room.y, 16, room.h, false);
+  }
+
+  function drawStorefront() {
+    var win = null;
+    var door = null;
+    var i;
+    var n = cameraNear();
+    var opacity = n.y > 0.45 ? 0.16 : 0.78;
+    var x;
+    var pw;
+    var group;
+    var frame = {
+      top: "#f7f8f6", front: "#fbfbfb", side: "#d5dbe0",
+      base: "#c5ccd1", baseTop: "#ffffff", panel: "#fbfbfb", panelTop: "#ffffff"
+    };
+    for (i = 0; i < fixtures.length; i++) {
+      if (fixtures[i].id === "storefront") win = fixtures[i];
+      if (fixtures[i].id === "entrance") door = fixtures[i];
+    }
+    if (win) {
+      x = win.x;
+      while (x < win.x + win.w - 1) {
+        pw = Math.min(92, win.x + win.w - x);
+        group = el("g", { "pointer-events": "none" });
+        appendBox(group, x, win.y, Math.max(6, pw), win.h, 0, 22, frame, "base");
+        appendBox(group, x, win.y, 5, win.h, 22, 74, frame, "body");
+        group.appendChild(worldPoly([
+          [x + 5, win.y + win.h, 24],
+          [x + pw - 2, win.y + win.h, 24],
+          [x + pw - 2, win.y + win.h, 70],
+          [x + 5, win.y + win.h, 70]
+        ], { fill: "#d7f1fb", "fill-opacity": opacity, stroke: "#f7fbfe", "stroke-width": 1.4 }));
+        appendBox(group, x, win.y, pw, win.h, 70, 78, frame, "body");
+        enqueue(footprintNear(x, win.y, pw, win.h), group);
+        x += pw;
+      }
+    }
+    if (door) {
+      group = el("g", { "pointer-events": "none" });
+      appendBox(group, door.x, floor.floor.y + floor.floor.h - 4, door.w, 18, 0, 78, frame, "body");
+      group.appendChild(worldPoly([
+        [door.x + 6, floor.floor.y + floor.floor.h + 12, 8],
+        [door.x + door.w - 6, floor.floor.y + floor.floor.h + 12, 8],
+        [door.x + door.w - 6, floor.floor.y + floor.floor.h + 12, 70],
+        [door.x + 6, floor.floor.y + floor.floor.h + 12, 70]
+      ], { fill: "#e7f6fd", "fill-opacity": opacity, stroke: "#ffffff", "stroke-width": 1.5 }));
+      enqueue(footprintNear(door.x, floor.floor.y + floor.floor.h, door.w, 16), group);
+    }
+  }
+
+  function drawOrbitFixtures() {
+    var i;
+    var item;
+    var group;
+    var paints;
+    var labelAt;
+    for (i = 0; i < fixtures.length; i++) {
+      item = fixtures[i];
+      if (item.kind === "box") {
+        paints = {
+          top: "#f7f9fb", front: "#e7eef3", side: "#c5d0d8",
+          base: "#8aa0ae", baseTop: "#f7f9fb", panel: "#d5dee6", panelTop: "#f7f9fb"
+        };
+        if (item.variant === "soap") {
+          paints = {
+            top: "#fff6d4", front: "#f8e7a8", side: "#e4d08a",
+            base: "#c6a24a", baseTop: "#fff6d4", panel: "#f8e7a8", panelTop: "#fff6d4"
+          };
+        } else if (item.variant === "change") {
+          paints = {
+            top: "#e7f3fb", front: "#d5e8f6", side: "#b7d2e6",
+            base: "#6f9bbd", baseTop: "#e7f3fb", panel: "#143044", panelTop: "#9ad8ff"
+          };
+        } else if (item.variant === "office") {
+          paints = {
+            top: "#f4f5f4", front: "#fbfbfb", side: "#d7dde2",
+            base: "#b7c0c7", baseTop: "#ffffff", panel: "#d7dde2", panelTop: "#ffffff"
+          };
+        }
+        group = el("g", { "pointer-events": "none" });
+        appendBox(group, item.x, item.y, item.w, item.h, 0, item.variant === "office" ? 80 : 64, paints, "body");
+        if (item.variant === "change") {
+          appendBox(group, item.x + 18, item.y + item.h - 2, item.w - 36, 3, 28, 48, paints, "panel");
+        }
+        labelAt = project(item.x + item.w / 2, item.y + item.h / 2, item.variant === "office" ? 84 : 68);
+        addText(group, item.label, labelAt.x, labelAt.y, {
+          "text-anchor": "middle",
+          fill: item.variant === "soap" ? "#5c4a12" : "#143a5c",
+          "font-size": item.label.length > 10 ? 12 : 14,
+          "font-weight": 800
+        });
+        enqueue(footprintNear(item.x, item.y, item.w, item.h, 3), group);
+      } else if (item.kind === "counter") {
+        paints = {
+          top: "#fffdf8", front: "#c4925a", side: "#a87540",
+          base: "#9aa0a4", baseTop: "#fffdf8", panel: "#c4925a", panelTop: "#fffdf8"
+        };
+        var right = item.x + item.shortW;
+        var longLeft = right - item.longW;
+        var bend = item.y + item.longH - item.shortH;
+        group = el("g", { "pointer-events": "none" });
+        appendBox(group, longLeft, item.y, item.longW, item.longH, 0, 42, paints, "body");
+        appendBox(group, item.x, bend, longLeft - item.x, item.shortH, 0, 42, paints, "body");
+        labelAt = project(longLeft + item.longW / 2, item.y + item.longH * 0.45, 48);
+        addText(group, "Service", labelAt.x, labelAt.y, {
+          "text-anchor": "middle", fill: "#6a4b22", "font-size": 13, "font-weight": 800
+        });
+        addText(group, "counter", labelAt.x, labelAt.y + 15, {
+          "text-anchor": "middle", fill: "#6a4b22", "font-size": 13, "font-weight": 800
+        });
+        enqueue(footprintNear(item.x, item.y, item.shortW, item.longH, 2), group);
+      } else if (item.kind === "chair" && item.variant === "blue") {
+        drawShellChair(item);
+      } else if (item.kind === "chair") {
+        drawRecliner(item);
+      } else if (item.kind === "table") {
+        paints = {
+          top: "#e0b888", front: "#c4925a", side: "#a87540",
+          base: "#8a6232", baseTop: "#e8c9a0", panel: "#c4925a", panelTop: "#e0b888"
+        };
+        group = el("g", { "pointer-events": "none" });
+        appendBox(group, item.x + 6, item.y + 6, item.w - 12, item.h - 12, 0, 16, paints, "base");
+        appendBox(group, item.x, item.y, item.w, item.h, 16, 22, paints, "body");
+        enqueue(footprintNear(item.x, item.y, item.w, item.h), group);
+      } else if (item.kind === "label") {
+        labelAt = project(item.x, item.y, 24);
+        group = el("g", { "pointer-events": "none" });
+        addText(group, item.text, labelAt.x, labelAt.y, {
+          "text-anchor": item.anchor || "middle",
+          fill: "#1a4468",
+          "font-size": item.size || 14,
+          "font-weight": 800
+        });
+        enqueue(project(item.x, item.y, 0).near, group);
+      }
+    }
+  }
+
+  function drawShellChair(item) {
+    var blue = {
+      top: "#8fcdf8", front: "#3aa0ef", side: "#1d6eae",
+      base: "#1a242c", baseTop: "#2c3a44", panel: "#1d6eae", panelTop: "#8fcdf8"
+    };
+    var x = item.x;
+    var y = item.y;
+    var w = item.w;
+    var h = item.h;
+    var group = el("g", { "pointer-events": "none" });
+    appendBox(group, x + 6, y + 8, 4, 4, 0, 16, blue, "base");
+    appendBox(group, x + w - 10, y + 8, 4, 4, 0, 16, blue, "base");
+    appendBox(group, x + 6, y + h - 12, 4, 4, 0, 16, blue, "base");
+    appendBox(group, x + w - 10, y + h - 12, 4, 4, 0, 16, blue, "base");
+    appendBox(group, x + 10, y + 6, w - 14, h - 10, 16, 24, blue, "body");
+    appendBox(group, x, y + 3, 10, h - 6, 18, 46, blue, "body");
+    enqueue(footprintNear(x, y, w, h), group);
+  }
+
+  function drawRecliner(item) {
+    var leather = {
+      top: "#214978", front: "#163456", side: "#102844",
+      base: "#0c1c30", baseTop: "#163456", panel: "#163456", panelTop: "#214978"
+    };
+    var roll = {
+      top: "#8eb6dc", front: "#214e80", side: "#163456",
+      base: "#102844", baseTop: "#8eb6dc", panel: "#214e80", panelTop: "#8eb6dc"
+    };
+    var back = {
+      top: "#9ec4e8", front: "#1a3d68", side: "#122848",
+      base: "#0c1c30", baseTop: "#9ec4e8", panel: "#1a3d68", panelTop: "#9ec4e8"
+    };
+    var x = item.x;
+    var y = item.y;
+    var w = item.w;
+    var h = item.h;
+    var group = el("g", { "pointer-events": "none" });
+    var seam;
+    appendBox(group, x + 10, y + 8, 5, 5, 0, 12, leather, "base");
+    appendBox(group, x + w - 15, y + 8, 5, 5, 0, 12, leather, "base");
+    appendBox(group, x + 10, y + h - 14, 5, 5, 0, 12, leather, "base");
+    appendBox(group, x + w - 15, y + h - 14, 5, 5, 0, 12, leather, "base");
+    appendBox(group, x + 16, y + 2, w - 32, h * 0.62, 12, 26, leather, "body");
+    appendBox(group, x, y + 2, 16, h * 0.7, 14, 32, leather, "body");
+    appendBox(group, x + w - 16, y + 2, 16, h * 0.7, 14, 32, leather, "body");
+    appendBox(group, x + 3, y + 6, 12, h * 0.48, 32, 40, roll, "body");
+    appendBox(group, x + w - 15, y + 6, 12, h * 0.48, 32, 40, roll, "body");
+    appendBox(group, x + 12, y + h - 30, w - 24, 30, 16, 68, back, "body");
+    seam = project(x + w / 2, y + h - 2, 40);
+    group.appendChild(el("line", {
+      x1: project(x + w / 2, y + h - 2, 58).x,
+      y1: project(x + w / 2, y + h - 2, 58).y,
+      x2: seam.x,
+      y2: project(x + w / 2, y + h - 2, 24).y,
+      stroke: "#091526",
+      "stroke-width": 1.3,
+      "pointer-events": "none"
+    }));
+    group.appendChild(el("line", {
+      x1: project(x + w * 0.34, y + h - 2, 56).x,
+      y1: project(x + w * 0.34, y + h - 2, 56).y,
+      x2: project(x + w * 0.34, y + h - 2, 26).x,
+      y2: project(x + w * 0.34, y + h - 2, 26).y,
+      stroke: "#091526",
+      "stroke-width": 1.1,
+      "pointer-events": "none"
+    }));
+    group.appendChild(el("line", {
+      x1: project(x + w * 0.66, y + h - 2, 56).x,
+      y1: project(x + w * 0.66, y + h - 2, 56).y,
+      x2: project(x + w * 0.66, y + h - 2, 26).x,
+      y2: project(x + w * 0.66, y + h - 2, 26).y,
+      stroke: "#091526",
+      "stroke-width": 1.1,
+      "pointer-events": "none"
+    }));
+    enqueue(footprintNear(x, y, w, h, 1), group);
+  }
+
+  function drawDeck() {
+    var deck = floor.floor;
+    var room = floor.room;
+    var pad = 70;
+    var x;
+    var y;
+    svg.appendChild(worldPoly([
+      [room.x - pad, room.y - pad, 0],
+      [room.x + room.w + pad, room.y - pad, 0],
+      [room.x + room.w + pad, room.y + room.h + pad, 0],
+      [room.x - pad, room.y + room.h + pad, 0]
+    ], { fill: "#d5e0e8" }));
+    svg.appendChild(worldPoly([
+      [deck.x, deck.y, 0.4],
+      [deck.x + deck.w, deck.y, 0.4],
+      [deck.x + deck.w, deck.y + deck.h, 0.4],
+      [deck.x, deck.y + deck.h, 0.4]
+    ], { fill: "#e7eef3" }));
+    for (x = deck.x; x <= deck.x + deck.w; x += 46) {
+      svg.appendChild(worldPoly([
+        [x, deck.y, 0.8],
+        [x + 1.2, deck.y, 0.8],
+        [x + 1.2, deck.y + deck.h, 0.8],
+        [x, deck.y + deck.h, 0.8]
+      ], { fill: "#c9d5de" }));
+    }
+    for (y = deck.y; y <= deck.y + deck.h; y += 46) {
+      svg.appendChild(worldPoly([
+        [deck.x, y, 0.8],
+        [deck.x + deck.w, y, 0.8],
+        [deck.x + deck.w, y + 1.2, 0.8],
+        [deck.x, y + 1.2, 0.8]
+      ], { fill: "#c9d5de" }));
+    }
+  }
+
+  function drawStreetArrow() {
+    var y0 = floor.room.y + floor.room.h + 16;
+    var y1 = y0 + 52;
+    var x = CX + 80;
+    var group = el("g", { class: "front-marker", "pointer-events": "none" });
+    var label;
+    group.appendChild(worldPoly([
+      [x - 7, y0, 3],
+      [x + 7, y0, 3],
+      [x + 7, y1 - 18, 3],
+      [x - 7, y1 - 18, 3]
+    ], { fill: "#0d5aaa" }));
+    group.appendChild(worldPoly([
+      [x - 18, y1 - 18, 3],
+      [x + 18, y1 - 18, 3],
+      [x, y1, 3]
+    ], { fill: "#0d5aaa" }));
+    label = project(x, y0 - 6, 18);
+    addText(group, "Front of store", label.x, label.y, {
+      "text-anchor": "middle",
+      fill: "#0d5aaa",
+      "font-size": 16,
+      "font-weight": 800
+    });
+    enqueue(project(x, y1, 0).near, group);
+  }
+
+  function drawOrbit() {
+    queue = [];
+    drawDeck();
+    drawWalls();
+    drawStorefront();
+    drawOrbitFixtures();
+    drawOrbitMachines();
+    drawStreetArrow();
+    queue.sort(function (a, b) { return a.near - b.near; });
+    var i;
+    for (i = 0; i < queue.length; i++) svg.appendChild(queue[i].node);
+    fitOrbit();
+  }
+
+  function sideName() {
+    var deg = ((yaw % 360) + 360) % 360;
+    var q = Math.round(deg / 90) % 4;
+    return ["Front", "Right side", "Back", "Left side"][q];
+  }
+
+  function updateOrbitUi() {
+    var box = document.getElementById("orbitControls");
+    var name = document.getElementById("orbitSide");
+    var left = document.getElementById("orbitLeft");
+    var right = document.getElementById("orbitRight");
+    var label = sideName();
+    if (box) box.hidden = mode !== "tilted";
+    if (name) name.textContent = label;
+    if (left) left.setAttribute("aria-label", "Turn left. Now showing the " + label.toLowerCase() + ".");
+    if (right) right.setAttribute("aria-label", "Turn right. Now showing the " + label.toLowerCase() + ".");
+  }
+
+  function stopCamera() {
+    if (orbitFrame) {
+      cancelAnimationFrame(orbitFrame);
+      orbitFrame = 0;
+    }
+  }
+
+  function turnCamera(delta) {
+    var start = yaw;
+    var end = yaw + delta;
+    var t0;
+    stopCamera();
+    if (reduceMotion) {
+      yaw = end;
+      redraw();
+      return;
+    }
+    t0 = performance.now();
+    function frame(now) {
+      var t = Math.min(1, (now - t0) / 520);
+      var eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      yaw = start + (end - start) * eased;
+      redraw();
+      if (t < 1) orbitFrame = requestAnimationFrame(frame);
+      else {
+        yaw = end;
+        orbitFrame = 0;
+        redraw();
+      }
+    }
+    orbitFrame = requestAnimationFrame(frame);
   }
 
   function redraw() {
+    var keep = selectedId;
     clearSvg();
     svg.classList.toggle("show-prices", showPrices);
     svg.classList.toggle("is-tilted", mode === "tilted");
-    if (mode === "tilted") drawTilted();
+    if (mode === "tilted") drawOrbit();
     else drawFlat();
-    if (selectedId) select(selectedId);
+    if (keep) showSelection(keep, mode === "flat");
+    updateOrbitUi();
   }
 
   function applyZoom() {
@@ -1046,10 +1491,11 @@
     var priceBtn = document.getElementById("showPrices");
     var zoomInBtn = document.getElementById("zoomIn");
     var zoomOutBtn = document.getElementById("zoomOut");
-    var priceLegend = document.getElementById("floorPriceLegend");
-    var basicLegend = document.getElementById("floorLegend");
+    var leftBtn = document.getElementById("orbitLeft");
+    var rightBtn = document.getElementById("orbitRight");
     if (flatBtn) {
       flatBtn.addEventListener("click", function () {
+        stopCamera();
         mode = "flat";
         setPressed(flatBtn, true);
         setPressed(tiltBtn, false);
@@ -1068,8 +1514,6 @@
       priceBtn.addEventListener("click", function () {
         showPrices = !showPrices;
         setPressed(priceBtn, showPrices);
-        if (priceLegend) priceLegend.hidden = !showPrices;
-        if (basicLegend) basicLegend.hidden = showPrices;
         redraw();
       });
     }
@@ -1083,6 +1527,18 @@
       zoomOutBtn.addEventListener("click", function () {
         zoom = Math.max(0.75, Math.round((zoom - 0.25) * 100) / 100);
         applyZoom();
+      });
+    }
+    if (leftBtn) {
+      leftBtn.addEventListener("click", function () {
+        if (mode !== "tilted") return;
+        turnCamera(-90);
+      });
+    }
+    if (rightBtn) {
+      rightBtn.addEventListener("click", function () {
+        if (mode !== "tilted") return;
+        turnCamera(90);
       });
     }
   }
