@@ -531,6 +531,24 @@ main {
 }
 .price-card.featured .price-desc { color: #24506f; }
 .price-card.featured .price-desc a { color: #0d5aaa; font-weight: 800; }
+.price-lines {
+  margin: 0.2rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.55rem;
+}
+.price-lines li {
+  font-size: 1.05rem;
+  line-height: 1.45;
+  color: #d3e8f8;
+  font-weight: 700;
+}
+.price-footnote {
+  margin-top: 1rem;
+  color: #9ec3de;
+  font-weight: 800;
+}
 
 .split {
   display: grid;
@@ -782,6 +800,41 @@ main {
   gap: 0.75rem 1.2rem;
   margin-bottom: 0.9rem;
 }
+.floor-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.floor-toggle,
+.floor-zoom {
+  display: inline-flex;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(160, 210, 255, 0.28);
+}
+.floor-toggle button,
+.floor-zoom button,
+.floor-toggle-btn {
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0.45rem 0.95rem;
+  border: 0;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e7f3ff;
+  font-weight: 800;
+  cursor: pointer;
+}
+.floor-zoom button {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.floor-toggle button[aria-pressed="true"],
+.floor-toggle-btn[aria-pressed="true"] {
+  background: linear-gradient(135deg, #1b84e6, #0d5aaa);
+  color: #fff;
+}
+.floor-legend[hidden] { display: none; }
 .floor-note {
   display: inline-flex;
   align-items: center;
@@ -818,6 +871,12 @@ main {
 .floor-swatch-washer { background: #f7fbfe; border: 2px solid #24567f; }
 .floor-swatch-dryer { background: #e7eef6; border: 2px solid #5d7590; }
 .floor-swatch-door { background: #1b6fbf; border: 2px solid #1b6fbf; }
+.floor-swatch-20 { background: #d7f3ff; border: 2px solid #1d6eae; }
+.floor-swatch-30 { background: #c9f6ea; border: 2px solid #1c7a68; }
+.floor-swatch-40 { background: #c5dcff; border: 2px solid #2457a8; }
+.floor-swatch-45 { background: #ffe3a8; border: 2px solid #8a6232; }
+.floor-swatch-60 { background: #ffd0bf; border: 2px solid #a14d32; }
+.floor-swatch-dryer-price { background: #e4dff8; border: 2px solid #5b4d86; }
 .floor-scroll {
   overflow-x: auto;
   overflow-y: hidden;
@@ -825,6 +884,10 @@ main {
   border-radius: 18px;
   background: #f4f8fd;
   border: 1px solid rgba(160, 210, 255, 0.22);
+}
+.floor-scroll.is-zoomed {
+  max-height: 72vh;
+  overflow-y: auto;
 }
 .floor-scroll svg {
   display: block;
@@ -857,6 +920,21 @@ main {
   stroke-width: 3;
 }
 #floorSvg .machine.is-dryer.is-selected .machine-body { fill: #d4e4f4; }
+#floorSvg.show-prices .machine.size-20 .machine-body { fill: #d7f3ff; stroke: #1d6eae; }
+#floorSvg.show-prices .machine.size-30 .machine-body { fill: #c9f6ea; stroke: #1c7a68; }
+#floorSvg.show-prices .machine.size-40 .machine-body { fill: #c5dcff; stroke: #2457a8; }
+#floorSvg.show-prices .machine.size-45 .machine-body { fill: #ffe3a8; stroke: #8a6232; }
+#floorSvg.show-prices .machine.size-60 .machine-body { fill: #ffd0bf; stroke: #a14d32; }
+#floorSvg.show-prices .machine.size-dryer .machine-body { fill: #e4dff8; stroke: #5b4d86; }
+#floorSvg.show-prices .machine.is-selected .machine-body,
+#floorSvg.show-prices .machine.is-dryer.is-selected .machine-body {
+  stroke: #0a2d55;
+  stroke-width: 3;
+}
+#floorSvg.is-tilted .machine.is-selected .machine-door {
+  stroke: #0a2d55;
+  stroke-width: 3;
+}
 #floorSvg .machine:focus-visible { outline: 2px solid #0d5aaa; outline-offset: 2px; }
 .floor-swipe {
   margin: 0.55rem 0 0;
@@ -950,6 +1028,7 @@ main {
   .js .hero-video.is-ready { transition: none; }
   .nav-logo, .open-dot, .photo-slot img { animation: none; transition: none; }
   .btn:hover, .photo-slot:hover img { transform: none; }
+  #floorSvg { transition: none; }
 }
 </style>
 </head>
@@ -998,7 +1077,7 @@ main {
 <main id="content">
   <section class="stats reveal" aria-label="Highlights">
     <div class="stat-card"><div class="stat-num">30+</div><div class="stat-lbl">Years in VT</div></div>
-    <div class="stat-card"><div class="stat-num">13+</div><div class="stat-lbl">Card machines</div></div>
+    <div class="stat-card"><div class="stat-num">25</div><div class="stat-lbl">Card machines</div></div>
     <div class="stat-card"><div class="stat-num">$1.70</div><div class="stat-lbl">Wash and fold per lb</div></div>
     <div class="stat-card"><div class="stat-num">7</div><div class="stat-lbl">Days a week</div></div>
   </section>
@@ -1048,10 +1127,30 @@ main {
     </div>
     <div class="floor-toolbar">
       <p class="floor-note">Live status coming soon.</p>
-      <ul class="floor-legend">
+      <div class="floor-controls">
+        <div class="floor-toggle" role="group" aria-label="Plan view">
+          <button type="button" id="viewFlat" aria-pressed="true">Flat</button>
+          <button type="button" id="viewTilted" aria-pressed="false">Tilted</button>
+        </div>
+        <button type="button" class="floor-toggle-btn" id="showPrices" aria-pressed="false">Show prices</button>
+        <div class="floor-zoom" role="group" aria-label="Map zoom">
+          <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
+          <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
+        </div>
+      </div>
+      <ul class="floor-legend" id="floorLegend">
         <li><span class="floor-swatch floor-swatch-washer" aria-hidden="true"></span> Washer</li>
         <li><span class="floor-swatch floor-swatch-dryer" aria-hidden="true"></span> Dryer pocket, 30 lb</li>
         <li><span class="floor-swatch floor-swatch-door" aria-hidden="true"></span> Blue bar is the door side</li>
+      </ul>
+      <ul class="floor-legend" id="floorPriceLegend" hidden>
+        <li><span class="floor-swatch floor-swatch-20" aria-hidden="true"></span> 20 lb</li>
+        <li><span class="floor-swatch floor-swatch-30" aria-hidden="true"></span> 30 lb</li>
+        <li><span class="floor-swatch floor-swatch-40" aria-hidden="true"></span> 40 lb</li>
+        <li><span class="floor-swatch floor-swatch-45" aria-hidden="true"></span> 45 lb</li>
+        <li><span class="floor-swatch floor-swatch-60" aria-hidden="true"></span> 60 lb</li>
+        <li><span class="floor-swatch floor-swatch-dryer-price" aria-hidden="true"></span> Dryer, 30 lb</li>
+        <li><span class="floor-swatch floor-swatch-door" aria-hidden="true"></span> Door</li>
       </ul>
     </div>
     <p class="floor-fallback" id="floorFallback">Open this page in a browser to see the floor plan.</p>
@@ -1061,10 +1160,11 @@ main {
     <p class="floor-swipe">Swipe sideways to see the whole plan.</p>
     <p class="floor-scale">Same layout as the store. Not to scale.</p>
     <p class="floor-scale">Coin machines do not show live status.</p>
+    <p class="floor-scale">Prices are the same for coin and card. Prices may change. Nov 2026.</p>
     <div class="floor-detail" id="floorDetail" aria-live="polite">
       <p class="floor-detail-kicker" id="floorDetailKicker">Machines</p>
       <p class="floor-detail-title" id="floorDetailTitle">Select a washer or dryer</p>
-      <p class="floor-detail-copy" id="floorDetailCopy">The number, size, and brand show here.</p>
+      <p class="floor-detail-copy" id="floorDetailCopy">The number, size, brand, and price show here.</p>
     </div>
     <details class="floor-list">
       <summary>Machine list</summary>
@@ -1076,7 +1176,7 @@ main {
     <div class="section-head">
       <p class="eyebrow">💲 Transparent pricing</p>
       <h2 class="section-title">Simple. Fair. No surprises.</h2>
-      <p class="section-lead">Card accepted on 13+ machines. Call ahead for drop-off.</p>
+      <p class="section-lead">Card accepted on 25 machines. Call ahead for drop-off.</p>
     </div>
 
     <div class="calc">
@@ -1098,13 +1198,6 @@ main {
     </div>
 
     <div class="price-grid">
-      <article class="price-card">
-        <span class="price-emoji" aria-hidden="true">🫧</span>
-        <h3 class="price-name">Self-service wash</h3>
-        <p class="price-num">$2–5</p>
-        <p class="price-unit">per load · varies by machine size</p>
-        <p class="price-desc">High-efficiency top-load &amp; front-load with 200G-force spin. Card readers on 13+ machines.</p>
-      </article>
       <article class="price-card featured">
         <p class="featured-badge">⭐ Most popular</p>
         <span class="price-emoji" aria-hidden="true">👕</span>
@@ -1114,20 +1207,50 @@ main {
         <p class="price-desc">Drop it off, we handle everything. Ready same day. Call <a href="tel:8023914447">(802) 391-4447</a> before you arrive.</p>
       </article>
       <article class="price-card">
-        <span class="price-emoji" aria-hidden="true">💨</span>
-        <h3 class="price-name">Dryers</h3>
-        <p class="price-num">$0.25</p>
-        <p class="price-unit">per 5 minutes</p>
-        <p class="price-desc">High-heat and delicate cycles. Multiple sizes for every load type.</p>
+        <span class="price-emoji" aria-hidden="true">🫧</span>
+        <h3 class="price-name">20 lb washers</h3>
+        <ul class="price-lines">
+          <li>Washers 1 and 2: $4.00</li>
+          <li>Washers 3 and 4: $3.75</li>
+          <li>Washers 5 to 8: cold $4.25, warm $4.50, hot $4.75</li>
+        </ul>
+      </article>
+      <article class="price-card">
+        <span class="price-emoji" aria-hidden="true">🫧</span>
+        <h3 class="price-name">30 lb washers</h3>
+        <ul class="price-lines">
+          <li>Washers 9 to 11: cold $5.50, warm $5.75, hot $6.00</li>
+        </ul>
+      </article>
+      <article class="price-card">
+        <span class="price-emoji" aria-hidden="true">🫧</span>
+        <h3 class="price-name">40 lb washers</h3>
+        <ul class="price-lines">
+          <li>Washers 12 to 18: cold $6.75, warm $7.00, hot $7.25</li>
+        </ul>
+      </article>
+      <article class="price-card">
+        <span class="price-emoji" aria-hidden="true">🫧</span>
+        <h3 class="price-name">45 lb washers</h3>
+        <ul class="price-lines">
+          <li>Washers 20 and 21: cold $6.75, warm $7.00, hot $7.25</li>
+        </ul>
       </article>
       <article class="price-card">
         <span class="price-emoji" aria-hidden="true">🛏️</span>
-        <h3 class="price-name">Bulky loads</h3>
-        <p class="price-num">XL</p>
-        <p class="price-unit">comforters · blankets · sleeping bags</p>
-        <p class="price-desc">Oversized front-load machines for king-size comforters and bulky items.</p>
+        <h3 class="price-name">60 lb washer</h3>
+        <p class="price-num">$8.75</p>
+        <p class="price-unit">Washer 19, one price</p>
+        <p class="price-desc">For comforters and bulky loads.</p>
+      </article>
+      <article class="price-card">
+        <span class="price-emoji" aria-hidden="true">💨</span>
+        <h3 class="price-name">Dryers</h3>
+        <p class="price-num">$0.25</p>
+        <p class="price-unit">for 4 minutes · all 16 dryers, 30 lb</p>
       </article>
     </div>
+    <p class="price-footnote">Prices are the same for coin and card. Prices may change. Nov 2026.</p>
   </section>
 
   <section class="split reveal">
@@ -1149,7 +1272,7 @@ main {
     <div class="glass story">
       <p class="eyebrow">🏡 Our story</p>
       <h2 class="section-title">Waterbury's own</h2>
-      <p>For over 30 years, Waterbury Laundromat has been a cornerstone of this community. Under new management since 2020, we upgraded to 200G-force washers, added card readers to 13+ machines, and commissioned original mural art and a neon sign that make this the most unique laundromat in Vermont.</p>
+      <p>For over 30 years, Waterbury Laundromat has been a cornerstone of this community. Under new management since 2020, we upgraded to 200G-force washers, added card readers to 25 machines, and commissioned original mural art and a neon sign that make this the most unique laundromat in Vermont.</p>
       <p>Serving locals, families, and Stowe skiers. Come in, get it done, enjoy the vibe.</p>
     </div>
   </section>

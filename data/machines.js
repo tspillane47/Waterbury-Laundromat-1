@@ -5,6 +5,8 @@
    12 coin only (4 washers, 8 dryers).
    Front dryer bank painted 9 through 16 uses FasCard 109 through 116.
    That dryer mapping was verified on 2026-10-22.
+   Prices were confirmed by the owner on 2026-11-15.
+   Coin and card use the same prices. There is no time-of-day pricing.
    Later status values: open, almost_done, running, offline.
    almost_done means the last 5 minutes of a cycle, unless FasCard sends its own status.
    running includes minutes left.
@@ -33,6 +35,21 @@ window.FLOOR = {
     return { hasCard: false, fascardId: null };
   }
 
+  function priceInfo(entry) {
+    var n = entry.paintedNumber;
+    if (entry.type === "dryer") {
+      return { kind: "timed", amount: 0.25, minutes: 4 };
+    }
+    if (n === 1 || n === 2) return { kind: "single", amount: 4 };
+    if (n === 3 || n === 4) return { kind: "single", amount: 3.75 };
+    if (n >= 5 && n <= 8) return { kind: "temps", cold: 4.25, warm: 4.5, hot: 4.75 };
+    if (n >= 9 && n <= 11) return { kind: "temps", cold: 5.5, warm: 5.75, hot: 6 };
+    if (n >= 12 && n <= 18) return { kind: "temps", cold: 6.75, warm: 7, hot: 7.25 };
+    if (n === 19) return { kind: "single", amount: 8.75 };
+    if (n === 20 || n === 21) return { kind: "temps", cold: 6.75, warm: 7, hot: 7.25 };
+    return null;
+  }
+
   function machine(entry) {
     var pay = cardInfo(entry);
     var record = {
@@ -50,7 +67,8 @@ window.FLOOR = {
       x: entry.x,
       y: entry.y,
       w: entry.w,
-      h: entry.h
+      h: entry.h,
+      prices: priceInfo(entry)
     };
     if (pay.fascardIdConfirmed === true) record.fascardIdConfirmed = true;
     return record;
