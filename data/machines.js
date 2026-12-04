@@ -5,7 +5,8 @@
    12 coin only (4 washers, 8 dryers).
    Front dryer bank painted 9 through 16 uses FasCard 109 through 116.
    That dryer mapping was verified on 2026-10-22.
-   Prices were confirmed by the owner on 2026-11-15.
+   Washer prices were confirmed by the owner on 2026-11-15.
+   Dryer time steps were confirmed by the owner on 2026-12-04.
    Coin and card use the same prices. There is no time-of-day pricing.
    Later status values: open, almost_done, running, offline.
    almost_done means the last 5 minutes of a cycle, unless FasCard sends its own status.
@@ -38,7 +39,16 @@ window.FLOOR = {
   function priceInfo(entry) {
     var n = entry.paintedNumber;
     if (entry.type === "dryer") {
-      return { kind: "timed", amount: 0.25, minutes: 4 };
+      return {
+        kind: "timed",
+        steps: [
+          { amount: 0.25, minutes: 4 },
+          { amount: 0.75, minutes: 12 },
+          { amount: 1.5, minutes: 24 },
+          { amount: 2, minutes: 32 },
+          { amount: 2.5, minutes: 40 }
+        ]
+      };
     }
     if (n === 1 || n === 2) return { kind: "single", amount: 4 };
     if (n === 3 || n === 4) return { kind: "single", amount: 3.75 };

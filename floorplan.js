@@ -90,6 +90,17 @@
     return "$" + amount.toFixed(2);
   }
 
+  function dryerLine(prices) {
+    var i;
+    var step;
+    var parts = [];
+    for (i = 0; i < prices.steps.length; i++) {
+      step = prices.steps[i];
+      parts.push(money(step.amount) + " = " + step.minutes + (i === 0 ? " min" : ""));
+    }
+    return parts.join(", ");
+  }
+
   function priceSentence(machine) {
     var prices = machine.prices;
     if (!prices) return "";
@@ -97,7 +108,7 @@
     if (prices.kind === "temps") {
       return "Cold " + money(prices.cold) + ". Warm " + money(prices.warm) + ". Hot " + money(prices.hot) + ".";
     }
-    return "$0.25 for 4 minutes.";
+    return dryerLine(prices) + ".";
   }
 
   function paySentence(machine) {
@@ -112,13 +123,13 @@
     if (prices.kind === "temps") {
       return "Cold " + money(prices.cold) + " · Warm " + money(prices.warm) + " · Hot " + money(prices.hot);
     }
-    return "$0.25 for 4 minutes";
+    return dryerLine(prices);
   }
 
   function priceTagText(machine) {
     var prices = machine.prices;
     if (!prices) return "";
-    if (prices.kind === "timed") return "$0.25";
+    if (prices.kind === "timed") return money(prices.steps[0].amount) + " / " + prices.steps[0].minutes + " min";
     if (prices.kind === "single") return money(prices.amount);
     return "from " + money(prices.cold);
   }
@@ -482,7 +493,7 @@
   function drawPocket(machine, x, y, w, h, isTop) {
     var group = el("g", { class: machineClass(machine) });
     var second = isTop ? "top" : "bottom";
-    if (showPrices) second = "$0.25";
+    if (showPrices) second = priceTagText(machine);
     var doorX = x + 16;
     var doorY = y + h / 2;
     var doorR = Math.min(8, h * 0.22);
@@ -609,7 +620,20 @@
     }
     facts = machine.sizeLb ? machine.sizeLb + " lb" : "";
     if (detailCopy) {
-      detailCopy.textContent = [facts, machine.brand, compactPrice(machine), machine.hasCard ? "Card machine" : "Coin only"].filter(Boolean).join(" · ");
+      var price = compactPrice(machine);
+      var pay = machine.hasCard ? "Card machine" : "Coin only";
+      var lead = [facts, machine.brand].filter(Boolean).join(" · ");
+      if (machine.prices && machine.prices.kind === "timed") {
+        detailCopy.textContent = "";
+        if (lead) detailCopy.appendChild(document.createTextNode(lead + " · "));
+        var priceNode = document.createElement("span");
+        priceNode.className = "detail-mono";
+        priceNode.textContent = price;
+        detailCopy.appendChild(priceNode);
+        detailCopy.appendChild(document.createTextNode(" · " + pay));
+      } else {
+        detailCopy.textContent = [facts, machine.brand, price, pay].filter(Boolean).join(" · ");
+      }
     }
     var detail = document.getElementById("floorDetail");
     if (detail) detail.hidden = false;
