@@ -1,11 +1,17 @@
-/* Draws the 2D floor plan from window.MACHINES and window.FIXTURES.
-   Cycle progress is not shown on this map. */
+/* Draws the floor plan from window.MACHINES and window.FIXTURES.
+   Card machines can show live status from /api/status. Coin machines do not. */
 (function () {
   var NS = "http://www.w3.org/2000/svg";
   var svg = document.getElementById("floorSvg");
   var detailKicker = document.getElementById("floorDetailKicker");
   var detailTitle = document.getElementById("floorDetailTitle");
   var detailCopy = document.getElementById("floorDetailCopy");
+  var detailStatus = document.getElementById("floorDetailStatus");
+  var liveSummary = document.getElementById("liveSummary");
+  var liveOk = false;
+  var liveByFascard = {};
+  var liveTimer = 0;
+  var statusUrl = "/api/status";
   var list = document.getElementById("floorList");
   var fallback = document.getElementById("floorFallback");
   var floor = window.FLOOR;
@@ -111,9 +117,26 @@
     return dryerLine(prices) + ".";
   }
 
+  function statusSentence(machine) {
+    var row;
+    if (!machine || !machine.hasCard || !liveOk) return "";
+    row = liveByFascard[Number(machine.fascardId)];
+    if (!row) return "Status unavailable";
+    if (row.state === "running") {
+      if (typeof row.minutesLeft === "number") return "Running, about " + row.minutesLeft + " min left";
+      return "Running";
+    }
+    if (row.state === "idle") return "Not running";
+    if (row.state === "offline") return "Offline, out of service";
+    return "Status unavailable";
+  }
+
   function paySentence(machine) {
-    if (machine.hasCard) return "Card machine.";
-    return "Coin only.";
+    var status;
+    if (!machine.hasCard) return "Coin only, no live status.";
+    status = statusSentence(machine);
+    if (status) return "Card machine. " + status;
+    return "Card machine.";
   }
 
   function compactPrice(machine) {
@@ -585,6 +608,10 @@
     selectedId = null;
     if (detailTitle) detailTitle.textContent = "";
     if (detailCopy) detailCopy.textContent = "";
+    if (detailStatus) {
+      detailStatus.textContent = "";
+      detailStatus.hidden = true;
+    }
     var detail = document.getElementById("floorDetail");
     if (detail) detail.hidden = true;
   }
@@ -621,7 +648,8 @@
     facts = machine.sizeLb ? machine.sizeLb + " lb" : "";
     if (detailCopy) {
       var price = compactPrice(machine);
-      var pay = machine.hasCard ? "Card machine" : "Coin only";
+      var pay = machine.hasCard ? "Card machine" : "Coin only, no live status.";
+      var statusText = statusSentence(machine);
       var lead = [facts, machine.brand].filter(Boolean).join(" · ");
       if (machine.prices && machine.prices.kind === "timed") {
         detailCopy.textContent = "";
@@ -634,6 +662,10 @@
       } else {
         detailCopy.textContent = [facts, machine.brand, price, pay].filter(Boolean).join(" · ");
       }
+    }
+    if (detailStatus) {
+      detailStatus.textContent = statusText || "";
+      detailStatus.hidden = !statusText;
     }
     var detail = document.getElementById("floorDetail");
     if (detail) detail.hidden = false;
@@ -1493,6 +1525,125 @@
     orbitFrame = requestAnimationFrame(frame);
   }
 
+  function paintLive() {
+    var nodes = svg.querySelectorAll(".machine");
+    var marks = svg.querySelectorAll(".status-x");
+    var i;
+    var machine;
+    var row;
+    var group;
+    var box;
+    var washRun = 0;
+    var washCard = 0;
+    var dryRun = 0;
+    var dryCard = 0;
+    for (i = 0; i < marks.length; i++) {
+      if (marks[i].parentNode) marks[i].parentNode.removeChild(marks[i]);
+    }
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].classList.remove("is-running");
+      nodes[i].classList.remove("is-offline");
+    }
+    if (liveOk) {
+      for (i = 0; i < machines.length; i++) {
+        machine = machines[i];
+        if (!machine.hasCard) continue;
+        if (machine.type === "dryer") dryCard += 1;
+        else washCard += 1;
+        row = liveByFascard[Number(machine.fascardId)];
+        group = svg.querySelector('[data-id="' + machine.id + '"]');
+        if (row && row.state === "running") {
+          if (machine.type === "dryer") dryRun += 1;
+          else washRun += 1;
+          if (group) group.classList.add("is-running");
+        } else if (row && row.state === "offline" && group) {
+          group.classList.add("is-offline");
+          box = group.getBBox();
+          addText(group, "x", box.x + box.width - 6, box.y + 11, {
+            class: "status-x",
+            "text-anchor": "middle",
+            "font-size": 11,
+            "font-weight": 800,
+            "pointer-events": "none",
+            "aria-hidden": "true"
+          });
+        }
+        if (group) {
+          group.setAttribute("aria-label", ariaLabel(machine));
+          if (group.firstChild && group.firstChild.localName === "title") {
+            group.firstChild.textContent = ariaLabel(machine);
+          }
+        }
+      }
+    }
+    if (liveSummary) {
+      if (liveOk) {
+        liveSummary.hidden = false;
+        liveSummary.textContent = "WASHERS RUNNING " + washRun + " / " + washCard + " | DRYERS RUNNING " + dryRun + " / " + dryCard;
+      } else {
+        liveSummary.hidden = true;
+        liveSummary.textContent = "";
+      }
+    }
+    if (selectedId) showSelection(selectedId, false);
+  }
+
+  function acceptLive(body) {
+    var next = {};
+    var rows;
+    var i;
+    var row;
+    var when;
+    liveOk = false;
+    liveByFascard = {};
+    if (!body || body.ok !== true || typeof body.updatedAt !== "string" || !Array.isArray(body.machines)) {
+      paintLive();
+      return;
+    }
+    when = Date.parse(body.updatedAt);
+    if (!Number.isFinite(when) || Date.now() - when > 3 * 60 * 1000) {
+      paintLive();
+      return;
+    }
+    rows = body.machines;
+    for (i = 0; i < rows.length; i++) {
+      row = rows[i];
+      if (!row || !Number.isFinite(Number(row.id))) continue;
+      if (row.state !== "running" && row.state !== "idle" && row.state !== "offline" && row.state !== "unknown") continue;
+      next[Number(row.id)] = {
+        state: row.state,
+        minutesLeft: typeof row.minutesLeft === "number" ? row.minutesLeft : null
+      };
+    }
+    liveByFascard = next;
+    liveOk = true;
+    paintLive();
+  }
+
+  function pullStatus() {
+    if (document.hidden) return;
+    fetch(statusUrl, { cache: "no-store" }).then(function (response) {
+      return response.json();
+    }).then(acceptLive).catch(function () {
+      liveOk = false;
+      liveByFascard = {};
+      paintLive();
+    });
+  }
+
+  function stopLive() {
+    if (!liveTimer) return;
+    window.clearInterval(liveTimer);
+    liveTimer = 0;
+  }
+
+  function startLive() {
+    stopLive();
+    if (document.hidden) return;
+    pullStatus();
+    liveTimer = window.setInterval(pullStatus, 30000);
+  }
+
   function redraw() {
     var keep = selectedId;
     clearSvg();
@@ -1501,6 +1652,7 @@
     if (mode === "tilted") drawOrbit();
     else drawFlat();
     if (keep) showSelection(keep, mode === "flat");
+    paintLive();
     updateOrbitUi();
   }
 
@@ -1585,4 +1737,9 @@
   bindControls();
   applyZoom();
   redraw();
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) stopLive();
+    else startLive();
+  });
+  startLive();
 })();

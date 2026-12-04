@@ -922,7 +922,35 @@ main {
   stroke: none;
 }
 #floorSvg .machine.is-selected .machine-number { fill: #3a2a08; }
-#floorSvg .machine.is-selected { filter: drop-shadow(0 0 5px rgba(240, 193, 77, 0.95)); }
+#floorSvg .machine.is-selected {
+  filter: drop-shadow(0 0 5px rgba(240, 193, 77, 0.95));
+  animation: none;
+  opacity: 1;
+}
+@keyframes statusPulse {
+  0%, 100% { filter: drop-shadow(0 0 2px rgba(126, 224, 255, 0.35)); }
+  50% { filter: drop-shadow(0 0 7px rgba(126, 224, 255, 0.9)); }
+}
+#floorSvg .machine.is-running:not(.is-selected) {
+  animation: statusPulse 2.4s ease-in-out infinite;
+}
+#floorSvg .machine.is-offline:not(.is-selected) { opacity: 0.4; }
+#floorSvg .status-x { fill: #7ee0ff; }
+.live-summary {
+  margin: 0 0 0.45rem;
+  font-family: "Space Mono", ui-monospace, monospace;
+  font-size: clamp(0.62rem, 2.5vw, 0.78rem);
+  letter-spacing: 0.02em;
+  line-height: 1.45;
+  color: #9ad8ff;
+}
+.live-summary[hidden] { display: none; }
+.floor-detail-status {
+  margin-top: 0.12rem;
+  color: #7ee0ff;
+  font-size: 0.84rem;
+}
+.floor-detail-status[hidden] { display: none; }
 #floorSvg .machine:focus-visible { outline: 2px solid #9ad8ff; outline-offset: 2px; }
 .floor-swipe {
   margin: 0.55rem 0 0;
@@ -1020,6 +1048,10 @@ main {
   .nav-logo, .open-dot, .photo-slot img { animation: none; transition: none; }
   .btn:hover, .photo-slot:hover img { transform: none; }
   #floorSvg { transition: none; }
+  #floorSvg .machine.is-running:not(.is-selected) {
+    animation: none;
+    filter: drop-shadow(0 0 4px rgba(126, 224, 255, 0.75));
+  }
 }
 </style>
 </head>
@@ -1096,15 +1128,18 @@ main {
       </ul>
     </div>
     <p class="floor-fallback" id="floorFallback">Open this page in a browser to see the floor plan.</p>
+    <p class="live-summary" id="liveSummary" hidden></p>
     <div class="hud">
       <div class="floor-scroll" id="floorScroll">
         <svg id="floorSvg" role="group" aria-label="Waterbury Laundromat floor plan"></svg>
       </div>
     </div>
     <p class="floor-hint">Tap a machine for size and price.</p>
+    <p class="floor-hint">Live status for card machines updates about every 30 seconds. Coin machines do not show status.</p>
     <div class="floor-detail" id="floorDetail" hidden aria-live="polite">
       <p class="floor-detail-title" id="floorDetailTitle"></p>
       <p class="floor-detail-copy" id="floorDetailCopy"></p>
+      <p class="floor-detail-status" id="floorDetailStatus" hidden></p>
     </div>
     <details class="floor-list">
       <summary>Machine list</summary>

@@ -1,2 +1,5 @@
+.env
+.env.local
+.vercel
 images/Store map/
 .DS_Store
