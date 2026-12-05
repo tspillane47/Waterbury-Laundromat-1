@@ -31,17 +31,16 @@
 </head>
 <body data-page="home">
 <a class="skip" href="#content">Skip to content</a>
-<!-- TODO: Add images/hero/day.jpg and images/hero/night.jpg (16:10, building on the right, dark trees on the left), plus images/hero/dusk.jpg. Convert them to images/hero/day.webp, images/hero/dusk.webp, and images/hero/night.webp, then point PHOTOS in assets/scene.js at those WebP files. Until then the hero uses images/exterior-day.png and images/exterior-night.webp. -->
+<!-- Day plate: add images/hero/day-1920.webp or images/hero/day.jpg in this same framing. scene.js picks it up and crossfades. -->
 <section class="home-hero">
   <div class="scene" id="scene" aria-hidden="true">
-    <div class="layer layer-day"><img class="scene-photo" data-slot="day" alt="" width="638" height="467"></div>
+    <div class="layer layer-day"><img class="scene-photo" data-slot="day" alt="" width="1536" height="1024"></div>
     <div class="layer layer-dusk">
-      <img class="scene-photo" data-slot="dusk" alt="" width="638" height="467">
+      <img class="scene-photo" data-slot="dusk" alt="" width="1536" height="1024">
       <div class="wash wash-rose"></div>
       <div class="wash wash-amber"></div>
     </div>
-    <div class="layer layer-trees"><img class="tree-photo" data-slot="trees" alt="" width="638" height="467"></div>
-    <div class="layer layer-night"><img class="scene-photo" data-slot="night" alt="" width="680" height="510"></div>
+    <div class="layer layer-night"><img class="scene-photo" data-slot="night" alt="" width="1536" height="1024" src="images/hero/night-960.webp" srcset="images/hero/night-960.webp 960w, images/hero/night-1920.webp 1920w" sizes="100vw"></div>
     <div class="sky">
       <div class="cloud cloud-a"></div>
       <div class="cloud cloud-b"></div>

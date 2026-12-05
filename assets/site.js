@@ -6,8 +6,6 @@ var SLIDES = [
   { src: "images/neon-sign.jpg", alt: "Stay Fresh neon sign", caption: "Stay Fresh neon sign" },
   { src: "images/hours-window.jpg", alt: "Hours posted in the front window", caption: "Hours in the window" },
   { src: "images/machines-wide.png", alt: "Row of front load washers", caption: "Front load washers" },
-  { src: "images/exterior-day.png", alt: "Storefront on a sunny day", caption: "The storefront in daylight" },
-  { src: "images/exterior-night.webp", alt: "Storefront lit at night", caption: "The storefront at night" },
   { src: "images/interior-lounge.jpg", alt: "Lounge chairs inside the laundromat", caption: "The lounge inside" }
 ];
 

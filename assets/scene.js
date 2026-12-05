@@ -3,31 +3,31 @@
    Clock is America/New_York. Preview with ?time=HH:MM and ?date=YYYY-MM-DD.
    ?debug=1 draws the sky mask, a grid, light markers, and the readout.
 
-   Hero photographs:
-   Point these at matched WebP frames when they exist:
-     images/hero/day.webp
-     images/hero/dusk.webp
-     images/hero/night.webp
-   dusk: null paints warm amber and rose washes over the day photo.
-   TODO: images/hero/day.jpg, images/hero/dusk.jpg, and images/hero/night.jpg
-   are not in the repo yet. Until then the scene uses the real exterior photos. */
+   The night plate is images/hero/night-1920.webp (phones use night-960.webp).
+   Add images/hero/day-1920.webp or images/hero/day.jpg in the same framing
+   and the day to night crossfade starts on the next load. No other edit.
+   Until that file exists the night plate stays up at every hour, and the
+   sun, clouds, moon, and stars stay off because they are already in the photo.
+   Dusk, once a day plate exists, is the warm wash between the two photos. */
 var PHOTOS = {
-  day: "images/exterior-day.png",
-  dusk: null,
-  night: "images/exterior-night.webp"
+  day: "images/hero/day-1920.webp",
+  dayAlt: "images/hero/day.jpg",
+  night: "images/hero/night-1920.webp",
+  nightSmall: "images/hero/night-960.webp"
 };
 
-/* Roof ridge, percent down each source photo. The sky mask stays above this. */
-var PEAKS = { day: 22, night: 5.5 };
+/* Roof ridge, percent down the plate. Both plates share this framing. */
+var PEAKS = { day: 18, night: 18 };
 
-/* Light hotspots, percentages of the NIGHT photograph. Tune with ?debug=1.
-   Day and night are different crops, so these follow the night frame. */
+/* Light hotspots, percentages of the night photograph. Tune with ?debug=1. */
 var LIGHTS = [
-  { name: "Sign", x: 50, y: 25.5, w: 32, h: 12 },
-  { name: "Lamps", x: 50, y: 36, w: 16, h: 6 },
-  { name: "Left window", x: 10, y: 72, w: 14, h: 24 },
-  { name: "Center window", x: 34, y: 71, w: 28, h: 26 },
-  { name: "Right window", x: 68, y: 71, w: 24, h: 26 }
+  { name: "Left lamp", x: 56.5, y: 20, w: 7, h: 6 },
+  { name: "Right lamp", x: 74.5, y: 20, w: 7, h: 6 },
+  { name: "Sign", x: 65.5, y: 27, w: 22, h: 10 },
+  { name: "Door window", x: 41, y: 58, w: 9, h: 16, shimmer: true },
+  { name: "Left window", x: 51, y: 58, w: 11, h: 16, shimmer: true },
+  { name: "Center window", x: 61, y: 58, w: 10, h: 16, shimmer: true },
+  { name: "Right window", x: 73, y: 58, w: 13, h: 16, shimmer: true }
 ];
 
 var LAT = 44.337;
@@ -41,6 +41,7 @@ var DEG = 180 / Math.PI;
   var debug = false;
   var reduce = false;
   var last = null;
+  var dayReady = false;
 
   function hash(n) {
     var x = Math.sin(n * 127.1) * 43758.5453;
@@ -395,6 +396,7 @@ var DEG = 180 / Math.PI;
       el.style.top = spot.y + "%";
       el.style.width = spot.w + "%";
       el.style.height = spot.h + "%";
+      if (spot.shimmer) el.classList.add("is-window");
       if (debug) {
         mark = document.createElement("span");
         mark.className = "hotspot-name";
@@ -405,45 +407,54 @@ var DEG = 180 / Math.PI;
     }
   }
 
+  function setPlate(img, url, small) {
+    img.loading = "eager";
+    img.alt = "";
+    if (small) {
+      img.srcset = small + " 960w, " + url + " 1920w";
+      img.sizes = "100vw";
+      img.src = small;
+    } else {
+      img.src = url;
+    }
+  }
+
   function loadPhotos() {
-    var urls = {
-      day: PHOTOS.day,
-      dusk: PHOTOS.dusk || PHOTOS.day,
-      night: PHOTOS.night
-    };
-    if (!PHOTOS.dusk) root.classList.add("is-fake-dusk");
-    var when = clockDate();
-    var sky = solarAt(when);
-    var p = partsOf(when);
-    var noon = zonedToUtc(p.year, p.month, p.day, 12, 0);
-    var look = blend(sky.altitude, when.getTime() < noon.getTime());
-    var slot = "day";
-    if (look.night >= look.day && look.night >= look.dusk) slot = "night";
-    else if (look.dusk > look.day) slot = "dusk";
-    var primary = root.querySelector('[data-slot="' + slot + '"]');
-    primary.loading = "eager";
-    primary.setAttribute("fetchpriority", "high");
-    primary.src = urls[slot];
+    var night = root.querySelector('[data-slot="night"]');
+    setPlate(night, PHOTOS.night, PHOTOS.nightSmall);
+    night.addEventListener("load", function () { apply(true); });
     var link = document.createElement("link");
     link.rel = "preload";
     link.as = "image";
-    link.href = urls[slot];
+    link.href = window.innerWidth <= 960 ? PHOTOS.nightSmall : PHOTOS.night;
     document.head.appendChild(link);
-    window.requestAnimationFrame(function () {
-      window.setTimeout(function () {
-        ["day", "dusk", "night"].forEach(function (name) {
-          var img = root.querySelector('[data-slot="' + name + '"]');
-          if (img === primary) return;
-          img.loading = "lazy";
-          img.src = urls[name];
-        });
-        var trees = root.querySelector('[data-slot="trees"]');
-        if (trees && !trees.getAttribute("src")) {
-          trees.loading = "lazy";
-          trees.src = urls.day;
-        }
-      }, 120);
-    });
+    probeDay([PHOTOS.day, PHOTOS.dayAlt]);
+  }
+
+  function probeDay(candidates) {
+    var i = 0;
+    function next() {
+      if (i >= candidates.length) {
+        dayReady = false;
+        root.classList.add("is-night-plate");
+        apply(true);
+        return;
+      }
+      var url = candidates[i++];
+      var test = new Image();
+      test.onload = function () {
+        dayReady = true;
+        root.classList.remove("is-night-plate");
+        root.classList.add("is-day-ready");
+        root.classList.add("is-fake-dusk");
+        setPlate(root.querySelector('[data-slot="day"]'), url);
+        setPlate(root.querySelector('[data-slot="dusk"]'), url);
+        apply(true);
+      };
+      test.onerror = next;
+      test.src = url;
+    }
+    next();
   }
 
   function apply(instant) {
@@ -464,32 +475,28 @@ var DEG = 180 / Math.PI;
     if (instant) root.classList.remove("is-live");
     root.style.setProperty("--horizon", line.toFixed(2) + "%");
     placeLights();
-    root.querySelector(".layer-day").style.opacity = String(look.day);
-    root.querySelector(".layer-dusk").style.opacity = String(look.dusk);
-    root.querySelector(".layer-night").style.opacity = String(look.night);
-    var trees = root.querySelector(".layer-trees");
-    var treePhoto = root.querySelector(".tree-photo");
-    if (trees) trees.style.opacity = String(Math.min(1, look.night * 0.92 + look.dusk * 0.45));
-    if (treePhoto) {
-      var bright = 0.55 + 0.2 * look.dusk;
-      treePhoto.style.filter = "brightness(" + bright.toFixed(2) + ") saturate(0.4)";
-    }
-    root.querySelector(".wash-rose").style.opacity = String(look.rose);
-    root.querySelector(".wash-amber").style.opacity = String(look.warm);
-    root.querySelector(".star-wrap").style.opacity = String(look.stars);
-    root.querySelector(".scene-lights").style.opacity = String(look.lights * look.night);
+    var showSky = dayReady;
+    root.querySelector(".layer-day").style.opacity = showSky ? String(look.day) : "0";
+    root.querySelector(".layer-dusk").style.opacity = showSky ? String(look.dusk) : "0";
+    root.querySelector(".layer-night").style.opacity = showSky ? String(look.night) : "1";
+    root.querySelector(".wash-rose").style.opacity = showSky ? String(look.rose) : "0";
+    root.querySelector(".wash-amber").style.opacity = showSky ? String(look.warm) : "0";
+    root.querySelector(".star-wrap").style.opacity = showSky ? String(look.stars) : "0";
+    root.querySelector(".scene-lights").style.opacity = String(look.lights);
+    if (look.lights > 0.55 && !reduce) root.classList.add("is-glow");
+    else root.classList.remove("is-glow");
     var sun = root.querySelector(".sun");
     var moon = root.querySelector(".moon");
     sun.style.left = sunX.toFixed(2) + "%";
     sun.style.top = sunY.toFixed(2) + "%";
-    sun.style.opacity = String(look.sun);
+    sun.style.opacity = showSky ? String(look.sun) : "0";
     moon.style.left = moonX.toFixed(2) + "%";
     moon.style.top = moonY.toFixed(2) + "%";
-    moon.style.opacity = String(look.moon);
+    moon.style.opacity = showSky ? String(look.moon) : "0";
     var clouds = root.querySelectorAll(".cloud");
     var c;
     for (c = 0; c < clouds.length; c++) {
-      clouds[c].style.opacity = String(look.cloud * (c === 1 ? 0.72 : 1));
+      clouds[c].style.opacity = showSky ? String(look.cloud * (c === 1 ? 0.72 : 1)) : "0";
       clouds[c].style.filter = "sepia(" + look.warm.toFixed(3) + ")";
     }
     var rise = minutesToDate(noon, noonSky.riseUTC);
