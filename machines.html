@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live machine availability: Waterbury Laundromat</title>
+<meta name="description" content="Live machine availability at Waterbury Laundromat. 21 washers and 16 dryers at 5 Park Row, Waterbury Village. Card machines can show live status.">
+<link rel="canonical" href="https://waterburylaundromat.com/machines">
+<meta name="theme-color" content="#07142A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&family=Playfair+Display:wght@600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script>document.documentElement.classList.add("js");</script>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/floor.css">
+</head>
+<body data-page="machines">
+<a class="skip" href="#content">Skip to content</a>
+<header class="mast page-mast">
+  <a class="logo-link" href="/">
+    <img src="images/logo-diecut.png" width="1119" height="593" alt="Waterbury Laundromat">
+  </a>
+  <a class="mast-call" href="tel:+18023914447">Call</a>
+</header>
+<nav class="primary-nav" aria-label="Primary">
+  <div class="nav-scroll">
+    <a href="/self-service" data-nav="self-service">Self-Service Laundry</a>
+    <a href="/machines" data-nav="machines">Live Machine Availability</a>
+    <a href="/wash-dry-fold" data-nav="fold">Wash, Dry &amp; Fold</a>
+    <a href="/pricing" data-nav="pricing">Pricing</a>
+    <a href="/hours-directions" data-nav="hours">Hours &amp; Directions</a>
+    <a href="/about" data-nav="about">About Us</a>
+  </div>
+</nav>
+<main id="content" class="wrap">
+  <header class="page-title">
+    <h1>Live machine availability</h1>
+    <p class="lede">Every washer and dryer, in the same places as the store. Card machines can show live status.</p>
+  </header>
+  <section class="plan-panel" aria-label="Floor plan">
+    <canvas class="plan-bubbles" id="planBubbles" aria-hidden="true"></canvas>
+    <div class="floor-toolbar">
+      <div class="floor-controls">
+        <div class="floor-toggle" role="group" aria-label="Plan view">
+          <button type="button" id="viewFlat" aria-pressed="true">Flat</button>
+          <button type="button" id="viewTilted" aria-pressed="false">Tilted</button>
+        </div>
+        <button type="button" class="floor-toggle-btn" id="showPrices" aria-pressed="false">Show prices</button>
+        <div class="floor-orbit" id="orbitControls" hidden>
+          <button type="button" id="orbitLeft" aria-label="Turn left">‹</button>
+          <span class="orbit-side" id="orbitSide">Front</span>
+          <button type="button" id="orbitRight" aria-label="Turn right">›</button>
+        </div>
+        <div class="floor-zoom" role="group" aria-label="Map zoom">
+          <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
+          <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
+        </div>
+      </div>
+      <ul class="floor-legend" id="floorLegend">
+        <li><span class="floor-swatch floor-swatch-white" aria-hidden="true"></span> White washer, 1 to 4</li>
+        <li><span class="floor-swatch floor-swatch-grey" aria-hidden="true"></span> Grey washer</li>
+        <li><span class="floor-swatch floor-swatch-white" aria-hidden="true"></span> White dryer</li>
+        <li><span class="floor-swatch floor-swatch-selected" aria-hidden="true"></span> Selected.</li>
+      </ul>
+    </div>
+    <p class="floor-fallback" id="floorFallback">Open this page in a browser to see the floor plan.</p>
+    <p class="live-summary" id="liveSummary" hidden></p>
+    <div class="hud">
+      <div class="floor-scroll" id="floorScroll">
+        <svg id="floorSvg" role="group" aria-label="Waterbury Laundromat floor plan"></svg>
+      </div>
+    </div>
+    <p class="floor-hint">Tap a machine for size and price.</p>
+    <p class="floor-hint">Live status for card machines updates about every 30 seconds. Coin machines do not show status.</p>
+    <div class="floor-detail" id="floorDetail" hidden aria-live="polite">
+      <p class="floor-detail-title" id="floorDetailTitle"></p>
+      <p class="floor-detail-copy" id="floorDetailCopy"></p>
+      <p class="floor-detail-status" id="floorDetailStatus" hidden></p>
+    </div>
+    <details class="floor-list">
+      <summary>Machine list</summary>
+      <div class="floor-groups" id="floorList"></div>
+    </details>
+  </section>
+  <section class="open-block reveal">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><span>01</span><p>Pick a machine on the map.</p></li>
+      <li><span>02</span><p>Pay with a FasCard or coins.</p></li>
+      <li><span>03</span><p>Start it and set a timer if you step away.</p></li>
+    </ol>
+  </section>
+  <section class="open-block reveal">
+    <h2>Machine guide</h2>
+    <p class="readout">WASHERS 21: 20 / 30 / 40 / 45 / 60 LB.</p>
+    <p class="readout">DRYERS 16: 30 LB.</p>
+    <p class="lede">A comforter or bulky item fits the 40 lb and 60 lb machines.</p>
+  </section>
+  <section class="open-block reveal">
+    <h2>Good to know</h2>
+    <ul class="know">
+      <li><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3.5" width="13" height="9" rx="1"/><path d="M1.5 6.5h13"/></svg> Card and coin machines</li>
+      <li><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.4"/></svg> Open every day, 6am to 9pm</li>
+      <li><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5" r="2"/><path d="M3.5 13c.6-2.2 2.2-3.3 4.5-3.3S12 10.8 12.5 13"/></svg> Attendant on site only on some days</li>
+      <li><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10"/><path d="M6 3v10M6 8h4"/></svg> 5 parking spots out front</li>
+      <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5c2.4 2.8 3.5 4.4 3.5 6.2a3.5 3.5 0 0 1-7 0C4.5 6.9 5.6 5.3 8 2.5z"/></svg> Soap from the vending machine</li>
+      <li><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="10" height="12"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg> Kiosk takes credit cards and cash</li>
+    </ul>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <p class="footer-name">Waterbury Laundromat</p>
+      <p>5 Park Row<br>Waterbury Village, VT 05676</p>
+    </div>
+    <div>
+      <p><a href="tel:+18023914447">(802) 391-4447</a></p>
+      <p><a href="sms:+18023914447">Text (802) 391-4447</a></p>
+      <p class="open-badge" data-open-badge>
+        <span class="open-dot" aria-hidden="true"></span>
+        <span data-open-text>Every day, 6am to 9pm</span>
+      </p>
+    </div>
+    <div>
+      <p>Every day 6:00 am to 9:00 pm</p>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/">Home</a>
+        <a href="/self-service">Self-Service Laundry</a>
+        <a href="/machines">Live Machine Availability</a>
+        <a href="/wash-dry-fold">Wash, Dry &amp; Fold</a>
+        <a href="/pricing">Pricing</a>
+        <a href="/hours-directions">Hours &amp; Directions</a>
+        <a href="/about">About Us</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+<script src="data/machines.js"></script>
+<script src="floorplan.js"></script>
+<script src="assets/site.js"></script>
+<script>
+(function () {
+  var canvas = document.getElementById("planBubbles");
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!canvas || !canvas.getContext || reduce) return;
+  var ctx = canvas.getContext("2d");
+  var bubbles = [];
+  var dpr = 1;
+  var W = 0;
+  var H = 0;
+  function resize() {
+    var rect = canvas.parentElement.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = rect.width;
+    H = rect.height;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+  }
+  function make(fromBottom) {
+    var r = Math.random() * 8 + 2;
+    return {
+      x: Math.random() * W,
+      y: fromBottom ? H + r : Math.random() * H,
+      r: r,
+      vy: Math.random() * 0.35 + 0.12,
+      op: Math.random() * 0.18 + 0.05
+    };
+  }
+  resize();
+  var count = 18;
+  var i;
+  for (i = 0; i < count; i++) bubbles.push(make(false));
+  window.addEventListener("resize", resize);
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    for (i = 0; i < bubbles.length; i++) {
+      var b = bubbles[i];
+      b.y -= b.vy;
+      if (b.y < -b.r * 2) {
+        var next = make(true);
+        b.x = next.x;
+        b.y = next.y;
+        b.r = next.r;
+      }
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(170,220,255," + b.op + ")";
+      ctx.stroke();
+    }
+    window.requestAnimationFrame(draw);
+  }
+  draw();
+})();
+</script>
+</body>
+</html>

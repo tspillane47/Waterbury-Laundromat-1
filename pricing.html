@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pricing: Waterbury Laundromat</title>
+<meta name="description" content="Washer, dryer, and wash dry fold prices at Waterbury Laundromat, 5 Park Row, Waterbury Village.">
+<link rel="canonical" href="https://waterburylaundromat.com/pricing">
+<meta name="theme-color" content="#07142A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&family=Playfair+Display:wght@600&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<script>document.documentElement.classList.add("js");</script>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body data-page="pricing">
+<a class="skip" href="#content">Skip to content</a>
+<header class="mast page-mast">
+  <a class="logo-link" href="/">
+    <img src="images/logo-diecut.png" width="1119" height="593" alt="Waterbury Laundromat">
+  </a>
+  <a class="mast-call" href="tel:+18023914447">Call</a>
+</header>
+<nav class="primary-nav" aria-label="Primary">
+  <div class="nav-scroll">
+    <a href="/self-service" data-nav="self-service">Self-Service Laundry</a>
+    <a href="/machines" data-nav="machines">Live Machine Availability</a>
+    <a href="/wash-dry-fold" data-nav="fold">Wash, Dry &amp; Fold</a>
+    <a href="/pricing" data-nav="pricing">Pricing</a>
+    <a href="/hours-directions" data-nav="hours">Hours &amp; Directions</a>
+    <a href="/about" data-nav="about">About Us</a>
+  </div>
+</nav>
+<main id="content">
+  <div class="wrap page-title">
+    <h1>Pricing</h1>
+    <p class="lede">Coin and card use the same prices.</p>
+  </div>
+  <section class="wrap open-block">
+    <h2>Self-service washers</h2>
+    <table class="price-table">
+      <caption class="visually-hidden">Washer prices by size</caption>
+      <thead>
+        <tr><th scope="col">Size</th><th scope="col">Price</th></tr>
+      </thead>
+      <tbody id="washerPrices"></tbody>
+    </table>
+    <p class="price-note" id="coinNote"></p>
+  </section>
+  <section class="wrap open-block">
+    <h2>Dryers</h2>
+    <p class="lede" id="dryerLead"></p>
+    <table class="price-table">
+      <caption class="visually-hidden">Dryer prices</caption>
+      <thead>
+        <tr><th scope="col">Price</th><th scope="col">Time</th></tr>
+      </thead>
+      <tbody id="dryerPrices"></tbody>
+    </table>
+  </section>
+  <section class="wrap open-block">
+    <h2>Wash, Dry &amp; Fold</h2>
+    <p class="lede">$1.70 per pound, by appointment.</p>
+    <div class="page-actions">
+      <a class="btn" href="/wash-dry-fold">Wash, Dry &amp; Fold</a>
+    </div>
+    <p class="price-note">Prices are shown on the machine and may change.</p>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <p class="footer-name">Waterbury Laundromat</p>
+      <p>5 Park Row<br>Waterbury Village, VT 05676</p>
+    </div>
+    <div>
+      <p><a href="tel:+18023914447">(802) 391-4447</a></p>
+      <p><a href="sms:+18023914447">Text (802) 391-4447</a></p>
+      <p class="open-badge" data-open-badge>
+        <span class="open-dot" aria-hidden="true"></span>
+        <span data-open-text>Every day, 6am to 9pm</span>
+      </p>
+    </div>
+    <div>
+      <p>Every day 6:00 am to 9:00 pm</p>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/">Home</a>
+        <a href="/self-service">Self-Service Laundry</a>
+        <a href="/machines">Live Machine Availability</a>
+        <a href="/wash-dry-fold">Wash, Dry &amp; Fold</a>
+        <a href="/pricing">Pricing</a>
+        <a href="/hours-directions">Hours &amp; Directions</a>
+        <a href="/about">About Us</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+<script src="data/machines.js"></script>
+<script src="assets/site.js"></script>
+<script>
+(function () {
+  function money(amount) {
+    return "$" + Number(amount).toFixed(2);
+  }
+  function keyOf(prices) {
+    if (!prices) return "";
+    if (prices.kind === "single") return "single:" + prices.amount;
+    if (prices.kind === "temps") return "temps:" + prices.cold + ":" + prices.warm + ":" + prices.hot;
+    return "timed:" + prices.steps.map(function (step) { return step.amount + "/" + step.minutes; }).join(",");
+  }
+  function priceText(prices) {
+    if (prices.kind === "single") return money(prices.amount);
+    return "Cold " + money(prices.cold) + ", warm " + money(prices.warm) + ", hot " + money(prices.hot);
+  }
+  function listLabel(noun, nums) {
+    var list = nums.slice().sort(function (a, b) { return a - b; });
+    var run = true;
+    var i;
+    for (i = 1; i < list.length; i++) {
+      if (list[i] !== list[i - 1] + 1) run = false;
+    }
+    var name = list.length === 1 ? noun : noun + "s";
+    if (list.length === 1) return name + " " + list[0];
+    if (list.length === 2) return name + " " + list[0] + " and " + list[1];
+    if (run) return name + " " + list[0] + " to " + list[list.length - 1];
+    return name + " " + list.join(", ");
+  }
+  var machines = window.MACHINES || [];
+  var washers = machines.filter(function (item) { return item.type === "washer"; });
+  var groups = [];
+  var g, found, row;
+  washers.forEach(function (item) {
+    found = null;
+    for (g = 0; g < groups.length; g++) {
+      if (groups[g].size === item.sizeLb && groups[g].key === keyOf(item.prices)) found = groups[g];
+    }
+    if (!found) {
+      found = { size: item.sizeLb, key: keyOf(item.prices), prices: item.prices, nums: [] };
+      groups.push(found);
+    }
+    found.nums.push(item.paintedNumber);
+  });
+  groups.sort(function (a, b) {
+    if (a.size !== b.size) return a.size - b.size;
+    return Math.min.apply(null, a.nums) - Math.min.apply(null, b.nums);
+  });
+  var body = document.getElementById("washerPrices");
+  groups.forEach(function (group) {
+    row = document.createElement("tr");
+    row.innerHTML = "<th scope=\"row\">" + group.size + " lb<span class=\"price-sub\">" + listLabel("Washer", group.nums) + "</span></th><td class=\"num\">" + priceText(group.prices) + "</td>";
+    body.appendChild(row);
+  });
+  var coin = washers.filter(function (item) { return !item.hasCard; }).map(function (item) { return item.paintedNumber; });
+  document.getElementById("coinNote").textContent = listLabel("Washer", coin) + " are coin only.";
+  var dryers = machines.filter(function (item) { return item.type === "dryer"; });
+  var dryerBody = document.getElementById("dryerPrices");
+  var steps = dryers[0] && dryers[0].prices ? dryers[0].prices.steps : [];
+  document.getElementById("dryerLead").textContent = "30 lb, all " + dryers.length + ".";
+  steps.forEach(function (step) {
+    var line = document.createElement("tr");
+    line.innerHTML = "<td class=\"num\">" + money(step.amount) + "</td><td>" + step.minutes + " min</td>";
+    dryerBody.appendChild(line);
+  });
+})();
+</script>
+</body>
+</html>

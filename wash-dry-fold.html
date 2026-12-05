@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wash, Dry and Fold: Waterbury Laundromat</title>
+<meta name="description" content="Wash, dry, and fold by appointment at Waterbury Laundromat. $1.70 per pound. Call or text (802) 391-4447.">
+<link rel="canonical" href="https://waterburylaundromat.com/wash-dry-fold">
+<meta name="theme-color" content="#07142A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&family=Playfair+Display:wght@600&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<script>document.documentElement.classList.add("js");</script>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body data-page="fold">
+<a class="skip" href="#content">Skip to content</a>
+<header class="mast page-mast">
+  <a class="logo-link" href="/">
+    <img src="images/logo-diecut.png" width="1119" height="593" alt="Waterbury Laundromat">
+  </a>
+  <a class="mast-call" href="tel:+18023914447">Call</a>
+</header>
+<nav class="primary-nav" aria-label="Primary">
+  <div class="nav-scroll">
+    <a href="/self-service" data-nav="self-service">Self-Service Laundry</a>
+    <a href="/machines" data-nav="machines">Live Machine Availability</a>
+    <a href="/wash-dry-fold" data-nav="fold">Wash, Dry &amp; Fold</a>
+    <a href="/pricing" data-nav="pricing">Pricing</a>
+    <a href="/hours-directions" data-nav="hours">Hours &amp; Directions</a>
+    <a href="/about" data-nav="about">About Us</a>
+  </div>
+</nav>
+<main id="content">
+  <div class="wrap page-title">
+    <h1>Wash, Dry &amp; Fold</h1>
+    <p class="lede">By appointment only. Please call or text ahead to schedule.</p>
+    <div class="page-actions">
+      <a class="btn" href="tel:+18023914447">Call</a>
+      <a class="btn btn-ghost" href="sms:+18023914447">Text</a>
+    </div>
+  </div>
+  <section class="wrap open-block" aria-label="Pounds calculator">
+    <h2>Estimate</h2>
+    <div class="fold-calc">
+      <label for="pounds">Pounds</label>
+      <input id="pounds" type="number" inputmode="decimal" min="0" step="any" placeholder="0" autocomplete="off">
+      <p class="fold-total" id="calcPrice" aria-live="polite">0 LB = $0.00</p>
+    </div>
+    <p class="price-note">Rates: $1.70 per pound.</p>
+  </section>
+  <section class="wrap open-block">
+    <h2>Three steps</h2>
+    <ol class="steps">
+      <li><span class="num">01</span><p>Call or text to schedule.</p></li>
+      <li><span class="num">02</span><p>Drop off.</p></li>
+      <li><span class="num">03</span><p>Pick up.</p></li>
+    </ol>
+    <p class="price-note">Please text to schedule.</p>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <p class="footer-name">Waterbury Laundromat</p>
+      <p>5 Park Row<br>Waterbury Village, VT 05676</p>
+    </div>
+    <div>
+      <p><a href="tel:+18023914447">(802) 391-4447</a></p>
+      <p><a href="sms:+18023914447">Text (802) 391-4447</a></p>
+      <p class="open-badge" data-open-badge>
+        <span class="open-dot" aria-hidden="true"></span>
+        <span data-open-text>Every day, 6am to 9pm</span>
+      </p>
+    </div>
+    <div>
+      <p>Every day 6:00 am to 9:00 pm</p>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/">Home</a>
+        <a href="/self-service">Self-Service Laundry</a>
+        <a href="/machines">Live Machine Availability</a>
+        <a href="/wash-dry-fold">Wash, Dry &amp; Fold</a>
+        <a href="/pricing">Pricing</a>
+        <a href="/hours-directions">Hours &amp; Directions</a>
+        <a href="/about">About Us</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+<script>
+(function () {
+  var poundsInput = document.getElementById("pounds");
+  var priceEl = document.getElementById("calcPrice");
+  function formatMoney(cents) {
+    return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+  }
+  function updatePrice() {
+    var raw = poundsInput.value.trim();
+    var pounds = raw === "" ? 0 : Number(raw);
+    if (!isFinite(pounds) || pounds < 0) pounds = 0;
+    var cents = Math.round(pounds * 170);
+    var shown = pounds.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    priceEl.textContent = shown + " LB = " + formatMoney(cents);
+  }
+  poundsInput.addEventListener("input", updatePrice);
+  updatePrice();
+})();
+</script>
+</body>
+</html>
