@@ -102,21 +102,113 @@
 #floorSvg:not(.is-tilted) .machine-rim { fill: none; stroke: #d5dee6; stroke-width: 1.2; pointer-events: none; }
 #floorSvg:not(.is-tilted) .machine-glass { fill: #1b2430; stroke: none; pointer-events: none; }
 #floorSvg:not(.is-tilted) .cab-panel { fill: #2c343c; }
-#floorSvg .machine-number { fill: #1a5fbf; }
+#floorSvg .machine-number {
+  fill: #f7fbff;
+  stroke: rgba(7, 20, 42, 0.8);
+  stroke-width: 0.7px;
+  paint-order: stroke fill;
+}
 #floorSvg .machine.is-selected .machine-body,
 #floorSvg .machine.is-selected .cab-top,
 #floorSvg .machine.is-selected .cab-front,
 #floorSvg .machine.is-selected .cab-side,
 #floorSvg .machine.is-selected .cab-base,
 #floorSvg .machine.is-selected .cab-panel { fill: #f0c14d; stroke: none; }
-#floorSvg .machine.is-selected .machine-number { fill: #3a2a08; }
-#floorSvg .machine.is-selected { filter: drop-shadow(0 0 5px rgba(240, 193, 77, 0.95)); animation: none; opacity: 1; }
-@keyframes statusPulse {
-  0%, 100% { filter: drop-shadow(0 0 2px rgba(126, 224, 255, 0.35)); }
-  50% { filter: drop-shadow(0 0 7px rgba(126, 224, 255, 0.9)); }
+#floorSvg .machine.is-selected .machine-number {
+  fill: #3a2a08;
+  stroke: rgba(255, 248, 230, 0.9);
 }
-#floorSvg .machine.is-running:not(.is-selected) { animation: statusPulse 2.4s ease-in-out infinite; }
+#floorSvg .machine.is-selected { filter: drop-shadow(0 0 5px rgba(240, 193, 77, 0.95)); animation: none; opacity: 1; }
 #floorSvg .machine.is-offline:not(.is-selected) { opacity: 0.4; }
+#floorSvg .liquid,
+#floorSvg .door-water { opacity: 0; }
+#floorSvg .machine.is-running .liquid,
+#floorSvg .machine.is-running .door-water { opacity: 1; }
+#floorSvg .start-btn { fill: #6e7882; }
+#floorSvg .start-bloom { fill: transparent; }
+#floorSvg .machine.is-running .start-btn { fill: #5ad4ff; }
+#floorSvg .machine.is-running .start-bloom { fill: rgba(80, 170, 255, 0.45); }
+#floorSvg .machine.is-running .machine-motion {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: machineShake 0.1s linear infinite;
+  will-change: transform;
+}
+#floorSvg .machine.is-running.is-burst .machine-motion {
+  animation-name: machineBurst;
+  animation-duration: 0.085s;
+}
+#floorSvg .wave-a,
+#floorSvg .wave-b,
+#floorSvg .bubble,
+#floorSvg .liquid-drip,
+#floorSvg .start-btn,
+#floorSvg .start-bloom {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+#floorSvg .machine.is-running .wave-a { animation: waveSlide 2.6s linear infinite; }
+#floorSvg .machine.is-running .wave-b { animation: waveSlide 4s linear infinite reverse; }
+#floorSvg .machine.is-running .bubble-0 { animation: bubbleUp 2.4s linear infinite; }
+#floorSvg .machine.is-running .bubble-1 { animation: bubbleUp 3.1s linear 0.8s infinite; }
+#floorSvg .machine.is-running .bubble-2 { animation: bubbleUp 2.8s linear 1.4s infinite; }
+#floorSvg .machine.is-running .liquid-drip { animation: dripFall 1.5s ease-in infinite; }
+#floorSvg .machine.is-running .start-btn-0,
+#floorSvg .machine.is-running .start-bloom-0 { animation: btnChase 1.6s ease-in-out infinite; }
+#floorSvg .machine.is-running .start-btn-1,
+#floorSvg .machine.is-running .start-bloom-1 { animation: btnChase 1.6s ease-in-out 0.53s infinite; }
+#floorSvg .machine.is-running .start-btn-2,
+#floorSvg .machine.is-running .start-bloom-2 { animation: btnChase 1.6s ease-in-out 1.06s infinite; }
+@keyframes machineShake {
+  0% { transform: translate(0.45px, -0.3px) rotate(0.12deg); }
+  25% { transform: translate(-0.55px, 0.35px) rotate(-0.15deg); }
+  50% { transform: translate(0.5px, 0.25px) rotate(0.1deg); }
+  75% { transform: translate(-0.4px, -0.35px) rotate(-0.12deg); }
+  100% { transform: translate(0.45px, -0.3px) rotate(0.12deg); }
+}
+@keyframes machineBurst {
+  0% { transform: translate(1px, -0.4px) rotate(0.15deg); }
+  25% { transform: translate(-1.1px, 0.5px) rotate(-0.15deg); }
+  50% { transform: translate(0.9px, -0.45px) rotate(0.14deg); }
+  75% { transform: translate(-0.85px, 0.4px) rotate(-0.13deg); }
+  100% { transform: translate(1px, -0.4px) rotate(0.15deg); }
+}
+@keyframes waveSlide {
+  from { transform: translateX(0); }
+  to { transform: translateX(-8px); }
+}
+@keyframes bubbleUp {
+  0% { transform: translateY(1px); opacity: 0; }
+  20% { opacity: 0.8; }
+  100% { transform: translateY(-11px); opacity: 0; }
+}
+@keyframes dripFall {
+  0% { transform: translateY(0); opacity: 0.8; }
+  100% { transform: translateY(6px); opacity: 0; }
+}
+@keyframes btnChase {
+  0%, 100% { opacity: 0.35; }
+  45% { opacity: 1; }
+}
+.demo-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin: 0 0 0.55rem;
+  padding: 0.15rem 0.7rem;
+  border-radius: 999px;
+  background: #f0c14d;
+  color: #3a2a08;
+  font-weight: 800;
+}
+.demo-badge[hidden] { display: none; }
+.anim-paused #floorSvg .machine-motion,
+.anim-paused #floorSvg .wave-a,
+.anim-paused #floorSvg .wave-b,
+.anim-paused #floorSvg .bubble,
+.anim-paused #floorSvg .liquid-drip,
+.anim-paused #floorSvg .start-btn,
+.anim-paused #floorSvg .start-bloom { animation-play-state: paused; }
 #floorSvg .status-x { fill: #7ee0ff; }
 #floorSvg .machine:focus-visible { outline: 2px solid #9ad8ff; outline-offset: 2px; }
 .live-summary {
@@ -226,9 +318,16 @@
 }
 @media (prefers-reduced-motion: reduce) {
   #floorSvg { transition: none; }
-  #floorSvg .machine.is-running:not(.is-selected) {
-    animation: none;
-    filter: drop-shadow(0 0 4px rgba(126, 224, 255, 0.75));
-  }
+  #floorSvg .machine.is-running .machine-motion,
+  #floorSvg .machine.is-running .wave-a,
+  #floorSvg .machine.is-running .wave-b,
+  #floorSvg .machine.is-running .bubble,
+  #floorSvg .machine.is-running .liquid-drip,
+  #floorSvg .machine.is-running .start-btn,
+  #floorSvg .machine.is-running .start-bloom { animation: none; }
+  #floorSvg .liquid-drip,
+  #floorSvg .bubble { opacity: 0; }
+  #floorSvg .machine.is-running .start-btn,
+  #floorSvg .machine.is-running .start-bloom { opacity: 1; }
   .machine-pop.is-open { animation: none; }
 }

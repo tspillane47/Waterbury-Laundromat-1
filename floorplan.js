@@ -119,6 +119,13 @@
     return dryerLine(prices) + ".";
   }
 
+  /* Estimates used only when a running machine has no start time. */
+  var CYCLE_ESTIMATE = { "20": 30, "30": 35, "40": 40, "45": 45, "60": 45, "dryer": 40 };
+  var defs = null;
+  var demoOn = /(?:^|[?&])demo=1(?:&|$)/.test(window.location.search);
+  var demoIds = [];
+  var motionTimer = 0;
+
   function remainingMinutes(row) {
     var finish;
     var leftMs;
@@ -132,6 +139,170 @@
     }
     if (typeof row.minutesLeft === "number") return row.minutesLeft;
     return null;
+  }
+
+  function clamp01(n) {
+    if (n < 0) return 0;
+    if (n > 1) return 1;
+    return n;
+  }
+
+  function cycleTotal(machine) {
+    if (!machine) return 35;
+    if (machine.type === "dryer") return CYCLE_ESTIMATE.dryer;
+    return CYCLE_ESTIMATE[String(machine.sizeLb)] || 35;
+  }
+
+  function liquidFraction(machine, row) {
+    var start;
+    var finish;
+    var now;
+    var left;
+    var total;
+    if (!machine || !row || row.state !== "running") return 0;
+    if (row.startAt && row.finishAt) {
+      start = Date.parse(row.startAt);
+      finish = Date.parse(row.finishAt);
+      now = Date.now() + clockOffset;
+      if (Number.isFinite(start) && Number.isFinite(finish) && finish > start) {
+        return clamp01((finish - now) / (finish - start));
+      }
+    }
+    left = remainingMinutes(row);
+    total = cycleTotal(machine);
+    if (typeof left !== "number" || !total) return 0;
+    return clamp01(left / total);
+  }
+
+  function ensureDefs() {
+    defs = el("defs");
+    svg.appendChild(defs);
+  }
+
+  function wavePath(x, y, width, amp, depth) {
+    var d = "M" + x.toFixed(1) + " " + y.toFixed(1);
+    var i;
+    var px;
+    var py;
+    for (i = 0; i <= 16; i++) {
+      px = x + (width * i) / 16;
+      py = y + Math.sin(i * 0.85) * amp;
+      d += "L" + px.toFixed(1) + " " + py.toFixed(1);
+    }
+    d += "L" + (x + width).toFixed(1) + " " + (y + depth).toFixed(1);
+    d += "L" + x.toFixed(1) + " " + (y + depth).toFixed(1) + "Z";
+    return d;
+  }
+
+  function addDoorWater(group, cx, cy, r, id) {
+    var clip = el("clipPath", { id: "glass-" + id });
+    var g;
+    var level;
+    var depth;
+    if (!defs || r < 2) return;
+    clip.appendChild(el("circle", { cx: cx, cy: cy, r: r }));
+    defs.appendChild(clip);
+    level = cy - r * 0.1;
+    depth = cy + r - level;
+    g = el("g", { class: "door-water", "clip-path": "url(#glass-" + id + ")", "pointer-events": "none" });
+    g.appendChild(el("path", {
+      class: "wave-a",
+      d: wavePath(cx - r, level, r * 2, Math.max(0.8, r * 0.14), depth),
+      fill: "rgba(90,150,255,0.5)"
+    }));
+    g.appendChild(el("path", {
+      class: "wave-b",
+      d: wavePath(cx - r, level + r * 0.1, r * 2, Math.max(0.6, r * 0.09), depth),
+      fill: "rgba(30,80,220,0.42)"
+    }));
+    g.appendChild(el("circle", { class: "bubble bubble-0", cx: cx - r * 0.22, cy: cy + r * 0.28, r: Math.max(0.5, r * 0.08), fill: "rgba(220,235,255,0.85)" }));
+    g.appendChild(el("circle", { class: "bubble bubble-1", cx: cx + r * 0.16, cy: cy + r * 0.4, r: Math.max(0.4, r * 0.06), fill: "rgba(220,235,255,0.7)" }));
+    g.appendChild(el("circle", { class: "bubble bubble-2", cx: cx + r * 0.05, cy: cy + r * 0.12, r: Math.max(0.35, r * 0.05), fill: "rgba(220,235,255,0.75)" }));
+    group.appendChild(g);
+  }
+
+  function addStartButtons(group, panel) {
+    var vertical = panel.h > panel.w;
+    var i;
+    var cx;
+    var cy;
+    var radius = Math.max(1.15, Math.min(2.2, Math.min(panel.w, panel.h) * 0.28));
+    for (i = 0; i < 3; i++) {
+      if (vertical) {
+        cx = panel.x + panel.w / 2;
+        cy = panel.y + panel.h * (0.2 + i * 0.22);
+      } else {
+        cx = panel.x + panel.w * (0.18 + i * 0.2);
+        cy = panel.y + panel.h / 2;
+      }
+      group.appendChild(el("circle", {
+        class: "start-bloom start-bloom-" + i,
+        cx: cx, cy: cy, r: radius * 1.7,
+        "pointer-events": "none"
+      }));
+      group.appendChild(el("circle", {
+        class: "start-btn start-btn-" + i,
+        cx: cx, cy: cy, r: radius,
+        "pointer-events": "none"
+      }));
+    }
+  }
+
+  function addFlatNumber(group, x, y, w, h, label) {
+    addText(group, label, x + w - 3, y + h - 3, {
+      class: "machine-number",
+      "text-anchor": "end",
+      "font-size": 13,
+      "font-weight": 800,
+      "pointer-events": "none"
+    });
+  }
+
+  function addFlatLiquid(group, machine, x, y, w, h) {
+    var node = el("g", {
+      class: "liquid",
+      "pointer-events": "none",
+      "data-mode": "flat",
+      "data-id": machine.id,
+      "data-x": x,
+      "data-y": y,
+      "data-w": w,
+      "data-h": h
+    });
+    var clip;
+    if (defs) {
+      clip = el("clipPath", { id: "body-" + machine.id });
+      clip.appendChild(el("rect", { x: x, y: y, width: w, height: h, rx: 7 }));
+      defs.appendChild(clip);
+      node.setAttribute("clip-path", "url(#body-" + machine.id + ")");
+    }
+    node.appendChild(el("rect", {
+      class: "liquid-fill",
+      x: x, y: y + h, width: w, height: 0,
+      fill: "rgba(30,80,220,0.55)"
+    }));
+    node.appendChild(el("rect", {
+      class: "liquid-glow",
+      x: x + 1.2, y: y + h, width: Math.max(0, w - 2.4), height: 0,
+      fill: "rgba(140,185,255,0.28)"
+    }));
+    node.appendChild(el("rect", {
+      class: "liquid-line",
+      x: x + 1, y: y + h, width: Math.max(0, w - 2), height: 1.3,
+      fill: "rgba(220,235,255,0.95)"
+    }));
+    node.appendChild(el("circle", {
+      class: "liquid-drip",
+      cx: x + w / 2, cy: y + h - 0.6, r: 1.05,
+      fill: "rgba(120,170,255,0.85)"
+    }));
+    group.appendChild(node);
+  }
+
+  function wrapMotion(group) {
+    var motion = el("g", { class: "machine-motion" });
+    while (group.firstChild) motion.appendChild(group.firstChild);
+    group.appendChild(motion);
   }
 
   function cycleMinutes(machine, left) {
@@ -496,6 +667,7 @@
       class: "machine-body",
       x: machine.x, y: machine.y, width: machine.w, height: machine.h, rx: 8
     }));
+    addFlatLiquid(group, machine, machine.x, machine.y, machine.w, machine.h);
     group.appendChild(el("circle", {
       class: "machine-rim",
       cx: cx,
@@ -508,17 +680,13 @@
       cy: cy,
       r: radius * 0.72
     }));
+    addDoorWater(group, cx, cy, radius * 0.72, machine.id);
     group.appendChild(el("rect", {
       class: "cab-panel",
       x: panel.x, y: panel.y, width: panel.w, height: panel.h, rx: 2
     }));
-    addText(group, String(machine.paintedNumber), cx, cy + 5, {
-      class: "machine-number",
-      "text-anchor": "middle",
-      "font-size": 18,
-      "font-weight": 800,
-      "pointer-events": "none"
-    });
+    addStartButtons(group, panel);
+    addFlatNumber(group, machine.x, machine.y, machine.w, machine.h, String(machine.paintedNumber));
     addText(group, machine.sizeLb + " lb", cx, machine.facing === "back" ? machine.y + machine.h - 12 : machine.y + 16, {
       class: "machine-size",
       "text-anchor": "middle",
@@ -528,6 +696,7 @@
       "pointer-events": "none"
     });
     drawPriceTag(group, machine, cx, tagY, "middle");
+    wrapMotion(group);
     arm(group, machine);
     svg.appendChild(group);
   }
@@ -558,6 +727,7 @@
       x: x, y: y, width: w, height: h,
       rx: 6
     }));
+    addFlatLiquid(group, machine, x, y, w, h);
     group.appendChild(el("circle", {
       class: "machine-rim",
       cx: doorX, cy: doorY, r: doorR
@@ -566,20 +736,13 @@
       class: "machine-glass",
       cx: doorX, cy: doorY, r: doorR * 0.68
     }));
-    if (isTop) {
-      group.appendChild(el("rect", {
-        class: "cab-panel",
-        x: x + 2, y: y + h - 7, width: w - 4, height: 6, rx: 1
-      }));
-    }
-    addText(group, String(machine.paintedNumber), x + w / 2 + 4, y + h * 0.42, {
-      class: "machine-number",
-      "text-anchor": "middle",
-      fill: "#0c3058",
-      "font-size": 14,
-      "font-weight": 800,
-      "pointer-events": "none"
-    });
+    addDoorWater(group, doorX, doorY, doorR * 0.68, machine.id);
+    group.appendChild(el("rect", {
+      class: "cab-panel",
+      x: x + 2, y: y + h - 7, width: w - 4, height: 6, rx: 1
+    }));
+    addStartButtons(group, { x: x + 2, y: y + h - 7, w: w - 4, h: 6 });
+    addFlatNumber(group, x, y, w, h, String(machine.paintedNumber));
     addText(group, second, x + w / 2 + 4, y + h * 0.78, {
       class: showPrices ? "price-tag-text" : "machine-size",
       "text-anchor": "middle",
@@ -588,6 +751,7 @@
       "font-weight": 800,
       "pointer-events": "none"
     });
+    wrapMotion(group);
     arm(group, machine);
     svg.appendChild(group);
   }
@@ -958,6 +1122,7 @@
   }
 
   function drawFlat() {
+    ensureDefs();
     drawFlatRoom();
     drawFixtures();
     drawMachines();
@@ -1032,6 +1197,9 @@
     if (role === "base") {
       return { cls: "cab-base", fill: face.name === "top" ? paints.baseTop : paints.base };
     }
+    if (role === "liquid") {
+      return { cls: "liquid-fill", fill: face.name === "top" ? paints.top : paints.front };
+    }
     if (role === "panel") {
       return { cls: "cab-panel", fill: face.name === "top" ? paints.panelTop : paints.panel };
     }
@@ -1075,8 +1243,8 @@
         class: drawn[i].cls,
         points: toAttr(drawn[i].projected),
         fill: drawn[i].fill,
-        stroke: "#7ec8e3",
-        "stroke-width": 0.6
+        stroke: role === "liquid" ? "rgba(186,214,255,0.9)" : "#7ec8e3",
+        "stroke-width": role === "liquid" ? 0.8 : 0.6
       }));
     }
   }
@@ -1137,7 +1305,7 @@
     return { axis: "x", fixed: x, c1: y + h / 2, z: z, normal: [-1, 0, 0] };
   }
 
-  function addDisc(group, spec, radius, fill, className, shift) {
+  function discPoints(spec, radius, shift) {
     var steps = 20;
     var i;
     var a;
@@ -1160,12 +1328,140 @@
       }
       parts.push(project(x, y, z));
     }
+    return parts;
+  }
+
+  function addDisc(group, spec, radius, fill, className, shift) {
     group.appendChild(el("polygon", {
       class: className,
-      points: toAttr(parts),
+      points: toAttr(discPoints(spec, radius, shift)),
       fill: fill,
       "pointer-events": "none"
     }));
+  }
+
+  function addOrbitDoorWater(group, spec, radius, id) {
+    var pts = discPoints(spec, radius, 0);
+    var clip;
+    var g;
+    var i;
+    var minX;
+    var maxX;
+    var minY;
+    var maxY;
+    var level;
+    var depth;
+    var cx;
+    if (!defs || !pts.length) return;
+    minX = maxX = pts[0].x;
+    minY = maxY = pts[0].y;
+    for (i = 1; i < pts.length; i++) {
+      if (pts[i].x < minX) minX = pts[i].x;
+      if (pts[i].x > maxX) maxX = pts[i].x;
+      if (pts[i].y < minY) minY = pts[i].y;
+      if (pts[i].y > maxY) maxY = pts[i].y;
+    }
+    clip = el("clipPath", { id: "glass-" + id });
+    clip.appendChild(el("polygon", { points: toAttr(pts) }));
+    defs.appendChild(clip);
+    cx = (minX + maxX) / 2;
+    level = minY + (maxY - minY) * 0.45;
+    depth = Math.max(1, maxY - level);
+    g = el("g", { class: "door-water", "clip-path": "url(#glass-" + id + ")", "pointer-events": "none" });
+    g.appendChild(el("path", {
+      class: "wave-a",
+      d: wavePath(minX, level, maxX - minX, Math.max(0.8, (maxY - minY) * 0.08), depth),
+      fill: "rgba(90,150,255,0.5)"
+    }));
+    g.appendChild(el("path", {
+      class: "wave-b",
+      d: wavePath(minX, level + (maxY - minY) * 0.06, maxX - minX, Math.max(0.6, (maxY - minY) * 0.05), depth),
+      fill: "rgba(30,80,220,0.42)"
+    }));
+    g.appendChild(el("circle", { class: "bubble bubble-0", cx: cx - (maxX - minX) * 0.12, cy: level + depth * 0.45, r: 1.1, fill: "rgba(220,235,255,0.85)" }));
+    g.appendChild(el("circle", { class: "bubble bubble-1", cx: cx + (maxX - minX) * 0.1, cy: level + depth * 0.62, r: 0.8, fill: "rgba(220,235,255,0.7)" }));
+    g.appendChild(el("circle", { class: "bubble bubble-2", cx: cx, cy: level + depth * 0.3, r: 0.7, fill: "rgba(220,235,255,0.75)" }));
+    group.appendChild(g);
+  }
+
+  function labelCorner(machine, z) {
+    var corners = [
+      [machine.x, machine.y],
+      [machine.x + machine.w, machine.y],
+      [machine.x, machine.y + machine.h],
+      [machine.x + machine.w, machine.y + machine.h]
+    ];
+    var best = null;
+    var bestScore = -1e9;
+    var i;
+    var p;
+    var score;
+    for (i = 0; i < corners.length; i++) {
+      p = project(corners[i][0], corners[i][1], z);
+      score = p.x + p.y * 1.15;
+      if (score > bestScore) {
+        bestScore = score;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  function addCornerNumber(group, machine, z) {
+    var p = labelCorner(machine, z);
+    if (!p) return;
+    addText(group, String(machine.paintedNumber), p.x - 1, p.y - 1, {
+      class: "machine-number",
+      "text-anchor": "end",
+      "font-size": 13,
+      "font-weight": 800,
+      "pointer-events": "none"
+    });
+  }
+
+  function addOrbitButtons(group, panel) {
+    var vertical = panel.h > panel.w;
+    var i;
+    var px;
+    var py;
+    var p;
+    for (i = 0; i < 3; i++) {
+      if (vertical) {
+        px = panel.x + panel.w / 2;
+        py = panel.y + panel.h * (0.2 + i * 0.22);
+      } else {
+        px = panel.x + panel.w * (0.18 + i * 0.2);
+        py = panel.y + panel.h / 2;
+      }
+      p = project(px, py, panel.z1 + 0.6);
+      group.appendChild(el("circle", {
+        class: "start-bloom start-bloom-" + i,
+        cx: p.x, cy: p.y, r: 3.1,
+        "pointer-events": "none"
+      }));
+      group.appendChild(el("circle", {
+        class: "start-btn start-btn-" + i,
+        cx: p.x, cy: p.y, r: 1.8,
+        "pointer-events": "none"
+      }));
+    }
+  }
+
+  function addOrbitLiquid(group, machine, x, y, w, h, z0, z1) {
+    var node = el("g", {
+      class: "liquid",
+      "pointer-events": "none",
+      "data-mode": "orbit",
+      "data-id": machine.id,
+      "data-x": x,
+      "data-y": y,
+      "data-w": w,
+      "data-h": h,
+      "data-z0": z0,
+      "data-z1": z1
+    });
+    group.appendChild(node);
+    paintLiquidNode(node, liquidFraction(machine, liveByFascard[Number(machine.fascardId)]));
   }
 
   function numberSpot(machine, doorZ, topZ) {
@@ -1205,13 +1501,6 @@
     var text;
     var width;
     var tag;
-    addText(group, String(machine.paintedNumber), p.x, p.y + 5, {
-      class: "machine-number",
-      "text-anchor": "middle",
-      "font-size": 15,
-      "font-weight": 800,
-      "pointer-events": "none"
-    });
     if (!showPrices) return;
     text = priceTagText(machine);
     if (!text) return;
@@ -1255,15 +1544,20 @@
     var panel;
     appendBox(group, machine.x, machine.y, machine.w, machine.h, 0, body0, paints, "base");
     appendBox(group, machine.x, machine.y, machine.w, machine.h, body0, body1, paints, "body");
+    addOrbitLiquid(group, machine, machine.x, machine.y, machine.w, machine.h, body0, body1);
     panel = panelBox(machine, body1);
     appendBox(group, panel.x, panel.y, panel.w, panel.h, panel.z0, panel.z1, paints, "panel");
+    addOrbitButtons(group, panel);
     spec = doorSpec(machine, 18);
     if (faceVisible(spec.normal)) {
       radius = Math.min(machine.w, machine.h) * 0.15;
       addDisc(group, spec, radius, "#d5dee6", "machine-rim", 0);
       addDisc(group, spec, radius * 0.62, "#121820", "machine-glass", 0);
+      addOrbitDoorWater(group, spec, radius * 0.62, machine.id);
     }
+    addCornerNumber(group, machine, body0 + 2);
     addReadout(group, machine, numberSpot(machine, 18, body1 + 2));
+    wrapMotion(group);
     arm(group, machine);
     enqueue(footprintNear(machine.x, machine.y, machine.w, machine.h, 1), group);
   }
@@ -1283,21 +1577,31 @@
     var radius = Math.min(w, h) * 0.13;
     appendBox(lower, x, y, w, h, 0, base1, paints, "base");
     appendBox(lower, x, y, w, h, base1, low1, paints, "body");
+    addOrbitLiquid(lower, bottom, x, y, w, h, base1, low1);
     spec = doorSpec(bottom, (base1 + low1) / 2);
     if (faceVisible(spec.normal)) {
       addDisc(lower, spec, radius, "#d5dee6", "machine-rim", 0);
       addDisc(lower, spec, radius * 0.62, "#121820", "machine-glass", 0);
+      addOrbitDoorWater(lower, spec, radius * 0.62, bottom.id);
     }
+    addCornerNumber(lower, bottom, base1 + 1);
+    addOrbitButtons(lower, panelBox(bottom, low1 - 3));
     addReadout(lower, bottom, numberSpot(bottom, (base1 + low1) / 2, low1));
+    wrapMotion(lower);
     arm(lower, bottom);
     appendBox(upper, x, y, w, h, low1, high1, paints, "body");
+    addOrbitLiquid(upper, top, x, y, w, h, low1, high1);
     appendBox(upper, x - 2, y + 5, 9, h - 10, low1 - 1, low1 + 14, paints, "panel");
+    addOrbitButtons(upper, { x: x - 2, y: y + 5, w: 9, h: h - 10, z1: low1 + 14 });
     spec = doorSpec(top, low1 + (high1 - low1) * 0.62);
     if (faceVisible(spec.normal)) {
       addDisc(upper, spec, radius, "#d5dee6", "machine-rim", 0);
       addDisc(upper, spec, radius * 0.62, "#121820", "machine-glass", 0);
+      addOrbitDoorWater(upper, spec, radius * 0.62, top.id);
     }
+    addCornerNumber(upper, top, low1 + 1);
     addReadout(upper, top, numberSpot(top, low1 + (high1 - low1) * 0.62, high1));
+    wrapMotion(upper);
     arm(upper, top);
     enqueue(footprintNear(x, y, w, h, 1), lower);
     enqueue(footprintNear(x, y, w, h, 2), upper);
@@ -1661,6 +1965,7 @@
 
   function drawOrbit() {
     queue = [];
+    ensureDefs();
     drawDeck();
     drawWalls();
     drawStorefront();
@@ -1785,6 +2090,204 @@
       }
     }
     if (selectedId) showSelection(selectedId, false);
+    refreshLiquids();
+  }
+
+  function paintLiquidNode(node, fraction) {
+    var mode = node.getAttribute("data-mode");
+    var x;
+    var y;
+    var w;
+    var h;
+    var lh;
+    var fill;
+    var glow;
+    var line;
+    var inset;
+    var z0;
+    var z1;
+    var zTop;
+    var drip;
+    if (mode === "flat") {
+      x = Number(node.getAttribute("data-x"));
+      y = Number(node.getAttribute("data-y"));
+      w = Number(node.getAttribute("data-w"));
+      h = Number(node.getAttribute("data-h"));
+      lh = Math.max(0, h * fraction);
+      fill = node.querySelector(".liquid-fill");
+      glow = node.querySelector(".liquid-glow");
+      line = node.querySelector(".liquid-line");
+      if (fill) {
+        fill.setAttribute("y", y + h - lh);
+        fill.setAttribute("height", lh);
+      }
+      if (glow) {
+        glow.setAttribute("y", y + h - Math.max(0, lh - 1.4));
+        glow.setAttribute("height", Math.max(0, lh - 1.4));
+      }
+      if (line) {
+        line.setAttribute("y", y + h - lh);
+        line.setAttribute("opacity", fraction > 0.03 && fraction < 0.98 ? "1" : "0");
+      }
+      return;
+    }
+    x = Number(node.getAttribute("data-x"));
+    y = Number(node.getAttribute("data-y"));
+    w = Number(node.getAttribute("data-w"));
+    h = Number(node.getAttribute("data-h"));
+    z0 = Number(node.getAttribute("data-z0"));
+    z1 = Number(node.getAttribute("data-z1"));
+    while (node.firstChild) node.removeChild(node.firstChild);
+    if (fraction < 0.02) return;
+    inset = 1.3;
+    zTop = z0 + Math.max(0.8, (z1 - z0) * fraction);
+    appendBox(node, x + inset, y + inset, Math.max(1, w - inset * 2), Math.max(1, h - inset * 2), z0, zTop, {
+      top: "rgba(170,205,255,0.8)",
+      front: "rgba(30,80,220,0.55)",
+      side: "rgba(30,80,220,0.55)",
+      base: "rgba(30,80,220,0.4)",
+      baseTop: "rgba(170,205,255,0.8)",
+      panel: "rgba(30,80,220,0.55)",
+      panelTop: "rgba(170,205,255,0.8)"
+    }, "liquid");
+    drip = project(x + w / 2, y + h / 2, z0 + 0.4);
+    node.appendChild(el("circle", {
+      class: "liquid-drip",
+      cx: drip.x,
+      cy: drip.y,
+      r: 1.2,
+      fill: "rgba(120,170,255,0.85)"
+    }));
+  }
+
+  function refreshLiquids() {
+    var nodes = svg.querySelectorAll(".liquid");
+    var i;
+    var node;
+    var machine;
+    var row;
+    for (i = 0; i < nodes.length; i++) {
+      node = nodes[i];
+      machine = findMachine(node.getAttribute("data-id"));
+      row = machine ? liveByFascard[Number(machine.fascardId)] : null;
+      paintLiquidNode(node, liquidFraction(machine, row));
+    }
+  }
+
+  function pulseBursts() {
+    var nodes;
+    var i;
+    var node;
+    var next;
+    var now;
+    if (reduceMotion || document.hidden) return;
+    nodes = svg.querySelectorAll(".machine.is-running");
+    now = Date.now();
+    for (i = 0; i < nodes.length; i++) {
+      node = nodes[i];
+      next = Number(node.getAttribute("data-burst"));
+      if (!next) {
+        node.setAttribute("data-burst", String(now + Math.random() * 8000));
+        continue;
+      }
+      if (now < next || node.classList.contains("is-burst")) continue;
+      node.classList.add("is-burst");
+      node.setAttribute("data-burst", String(now + 6000 + Math.random() * 4000));
+      window.setTimeout(function (elNode) {
+        if (elNode) elNode.classList.remove("is-burst");
+      }, 1200, node);
+    }
+  }
+
+  function setupDemo() {
+    var card = [];
+    var i;
+    var pick;
+    var held;
+    var machine;
+    var total;
+    var mins;
+    var finish;
+    var start;
+    var badge = document.getElementById("demoBadge");
+    var samples = [28, 18, 11, 6, 2];
+    if (badge) badge.hidden = false;
+    for (i = 0; i < machines.length; i++) {
+      if (machines[i].hasCard) card.push(machines[i]);
+    }
+    for (i = card.length - 1; i > 0; i--) {
+      pick = Math.floor(Math.random() * (i + 1));
+      held = card[i];
+      card[i] = card[pick];
+      card[pick] = held;
+    }
+    liveByFascard = {};
+    demoIds = [];
+    for (i = 0; i < 5 && i < card.length; i++) {
+      machine = card[i];
+      total = cycleTotal(machine);
+      mins = samples[i];
+      finish = Date.now() + mins * 60000;
+      start = finish - total * 60000;
+      liveByFascard[Number(machine.fascardId)] = {
+        state: "running",
+        minutesLeft: mins,
+        finishAt: new Date(finish).toISOString(),
+        startAt: new Date(start).toISOString(),
+        demoMins: mins,
+        demoTotal: total
+      };
+      demoIds.push(Number(machine.fascardId));
+    }
+    liveOk = true;
+    clockOffset = 0;
+  }
+
+  function advanceDemo() {
+    var i;
+    var row;
+    var finish;
+    var start;
+    for (i = 0; i < demoIds.length; i++) {
+      row = liveByFascard[demoIds[i]];
+      if (!row) continue;
+      finish = Date.parse(row.finishAt) - 60000;
+      if (!Number.isFinite(finish) || finish <= Date.now()) {
+        finish = Date.now() + row.demoMins * 60000;
+      }
+      start = finish - row.demoTotal * 60000;
+      row.finishAt = new Date(finish).toISOString();
+      row.startAt = new Date(start).toISOString();
+    }
+  }
+
+  function tickMotion() {
+    var pop;
+    var before;
+    var machine;
+    if (document.hidden) return;
+    if (demoOn) advanceDemo();
+    refreshLiquids();
+    pulseBursts();
+    if (!selectedId) return;
+    machine = findMachine(selectedId);
+    pop = popover();
+    if (!machine || !pop) return;
+    before = pop.querySelector(".machine-pop-mins").textContent;
+    fillPopover(machine);
+    if (before !== pop.querySelector(".machine-pop-mins").textContent) placePopover();
+  }
+
+  function stopMotion() {
+    if (!motionTimer) return;
+    window.clearInterval(motionTimer);
+    motionTimer = 0;
+  }
+
+  function startMotion() {
+    stopMotion();
+    if (document.hidden) return;
+    motionTimer = window.setInterval(tickMotion, 1000);
   }
 
   function acceptLive(body) {
@@ -1814,7 +2317,8 @@
       next[Number(row.id)] = {
         state: row.state,
         minutesLeft: typeof row.minutesLeft === "number" ? row.minutesLeft : null,
-        finishAt: typeof row.finishAt === "string" ? row.finishAt : null
+        finishAt: typeof row.finishAt === "string" ? row.finishAt : null,
+        startAt: typeof row.startAt === "string" ? row.startAt : null
       };
     }
     liveByFascard = next;
@@ -1841,7 +2345,7 @@
 
   function startLive() {
     stopLive();
-    if (document.hidden) return;
+    if (demoOn || document.hidden) return;
     pullStatus();
     liveTimer = window.setInterval(pullStatus, 30000);
   }
@@ -1978,6 +2482,7 @@
   buildList();
   bindControls();
   applyZoom();
+  if (demoOn) setupDemo();
   redraw();
   var popRoot = popover();
   if (popRoot) {
@@ -2009,8 +2514,15 @@
     placePopover();
   }, 30000);
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden) stopLive();
-    else startLive();
+    document.documentElement.classList.toggle("anim-paused", document.hidden);
+    if (document.hidden) {
+      stopLive();
+      stopMotion();
+    } else {
+      startLive();
+      startMotion();
+    }
   });
+  startMotion();
   startLive();
 })();
