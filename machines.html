@@ -8,6 +8,8 @@
 <link rel="canonical" href="https://waterburylaundromat.com/machines">
 <meta name="theme-color" content="#07142A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&family=Playfair+Display:wght@600&family=Space+Mono:wght@400;700&display=swap">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&family=Playfair+Display:wght@600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <script>document.documentElement.classList.add("js");</script>
 <link rel="stylesheet" href="assets/site.css">
@@ -60,12 +62,6 @@
           <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
         </div>
       </div>
-      <ul class="floor-legend" id="floorLegend">
-        <li><span class="floor-swatch floor-swatch-white" aria-hidden="true"></span> White washer, 1 to 4</li>
-        <li><span class="floor-swatch floor-swatch-grey" aria-hidden="true"></span> Grey washer</li>
-        <li><span class="floor-swatch floor-swatch-white" aria-hidden="true"></span> White dryer</li>
-        <li><span class="floor-swatch floor-swatch-selected" aria-hidden="true"></span> Selected.</li>
-      </ul>
     </div>
     <p class="floor-fallback" id="floorFallback">Open this page in a browser to see the floor plan.</p>
     <p class="live-summary" id="liveSummary" hidden></p>
@@ -76,11 +72,12 @@
     </div>
     <p class="floor-hint">Tap a machine for size and price.</p>
     <p class="floor-hint">Live status for card machines updates about every 30 seconds. Coin machines do not show status.</p>
-    <div class="floor-detail" id="floorDetail" hidden aria-live="polite">
-      <p class="floor-detail-title" id="floorDetailTitle"></p>
-      <p class="floor-detail-copy" id="floorDetailCopy"></p>
-      <p class="floor-detail-status" id="floorDetailStatus" hidden></p>
-    </div>
+    <ul class="floor-legend" id="floorLegend">
+      <li><span class="floor-swatch floor-swatch-white" aria-hidden="true"></span> White washer, 1 to 4</li>
+      <li><span class="floor-swatch floor-swatch-grey" aria-hidden="true"></span> Grey washer</li>
+      <li><span class="floor-swatch floor-swatch-white" aria-hidden="true"></span> White dryer</li>
+      <li><span class="floor-swatch floor-swatch-selected" aria-hidden="true"></span> Selected.</li>
+    </ul>
     <details class="floor-list">
       <summary>Machine list</summary>
       <div class="floor-groups" id="floorList"></div>
@@ -140,6 +137,16 @@
     </div>
   </div>
 </footer>
+<div class="machine-pop" id="machinePop" role="dialog" aria-label="Machine details" hidden>
+  <button type="button" class="machine-pop-close" aria-label="Close">Close</button>
+  <p class="machine-pop-title"></p>
+  <p class="machine-pop-size"></p>
+  <p class="machine-pop-status"></p>
+  <p class="machine-pop-mins" hidden></p>
+  <div class="machine-pop-bar" hidden><span></span></div>
+  <p class="machine-pop-price"></p>
+  <span class="machine-pop-arrow" aria-hidden="true"></span>
+</div>
 <script src="data/machines.js"></script>
 <script src="floorplan.js"></script>
 <script src="assets/site.js"></script>

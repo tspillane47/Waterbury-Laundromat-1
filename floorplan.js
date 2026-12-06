@@ -10,6 +10,8 @@
   var liveSummary = document.getElementById("liveSummary");
   var liveOk = false;
   var liveByFascard = {};
+  var clockOffset = 0;
+  var popFor = null;
   var liveTimer = 0;
   var statusUrl = "/api/status";
   var list = document.getElementById("floorList");
@@ -117,13 +119,44 @@
     return dryerLine(prices) + ".";
   }
 
+  function remainingMinutes(row) {
+    var finish;
+    var leftMs;
+    if (!row) return null;
+    if (row.finishAt) {
+      finish = Date.parse(row.finishAt);
+      if (Number.isFinite(finish)) {
+        leftMs = finish - (Date.now() + clockOffset);
+        return Math.max(0, Math.ceil(leftMs / 60000));
+      }
+    }
+    if (typeof row.minutesLeft === "number") return row.minutesLeft;
+    return null;
+  }
+
+  function cycleMinutes(machine, left) {
+    var steps;
+    var i;
+    var best = null;
+    if (!machine.prices || machine.prices.kind !== "timed" || typeof left !== "number") return null;
+    steps = machine.prices.steps;
+    for (i = 0; i < steps.length; i++) {
+      if (steps[i].minutes + 0 >= left && (best === null || steps[i].minutes < best)) best = steps[i].minutes;
+    }
+    if (best === null) return null;
+    return best;
+  }
+
   function statusSentence(machine) {
     var row;
+    var mins;
     if (!machine || !machine.hasCard || !liveOk) return "";
     row = liveByFascard[Number(machine.fascardId)];
     if (!row) return "Status unavailable";
     if (row.state === "running") {
-      if (typeof row.minutesLeft === "number") return "Running, about " + row.minutesLeft + " min left";
+      mins = remainingMinutes(row);
+      if (mins === 0) return "Running, under 1 min left";
+      if (typeof mins === "number") return "Running, about " + mins + " min left";
       return "Running";
     }
     if (row.state === "idle") return "Not running";
@@ -184,12 +217,12 @@
     node.setAttribute("aria-label", label);
     node.addEventListener("click", function (event) {
       event.stopPropagation();
-      select(machine.id);
+      select(machine.id, false);
     });
     node.addEventListener("keydown", function (event) {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        select(machine.id);
+        select(machine.id, true);
       }
     });
   }
@@ -593,10 +626,193 @@
     frame.scrollLeft += box.left - frameBox.left - (frameBox.width - box.width) / 2;
   }
 
+  function popover() {
+    return document.getElementById("machinePop");
+  }
+
+  function titleText(machine) {
+    var pocket = "";
+    if (machine.stackPosition === "top") pocket = ", top";
+    if (machine.stackPosition === "bottom") pocket = ", bottom";
+    return (machine.type === "washer" ? "Washer " : "Dryer ") + machine.paintedNumber + pocket;
+  }
+
+  function fillPopover(machine) {
+    var pop = popover();
+    var row;
+    var mins;
+    var total;
+    var bar;
+    var fill;
+    var status;
+    var price;
+    if (!pop || !machine) return;
+    pop.querySelector(".machine-pop-title").textContent = titleText(machine);
+    pop.querySelector(".machine-pop-size").textContent = machine.sizeLb ? machine.sizeLb + " lb" : "";
+    pop.setAttribute("aria-label", titleText(machine));
+    status = pop.querySelector(".machine-pop-status");
+    mins = pop.querySelector(".machine-pop-mins");
+    bar = pop.querySelector(".machine-pop-bar");
+    fill = bar.querySelector("span");
+    price = pop.querySelector(".machine-pop-price");
+    price.textContent = compactPrice(machine);
+    mins.textContent = "";
+    mins.hidden = true;
+    bar.hidden = true;
+    if (!machine.hasCard) {
+      status.textContent = "Coin only, no live status";
+      return;
+    }
+    if (!liveOk) {
+      status.textContent = "Status unavailable";
+      return;
+    }
+    row = liveByFascard[Number(machine.fascardId)];
+    if (!row) {
+      status.textContent = "Status unavailable";
+      return;
+    }
+    if (row.state === "idle") {
+      status.textContent = "Not running";
+      return;
+    }
+    if (row.state === "offline") {
+      status.textContent = "Offline, out of service";
+      return;
+    }
+    if (row.state !== "running") {
+      status.textContent = "Status unavailable";
+      return;
+    }
+    status.textContent = "Running";
+    mins = remainingMinutes(row);
+    var minsNode = pop.querySelector(".machine-pop-mins");
+    if (mins === 0) minsNode.textContent = "under 1 min left";
+    else if (typeof mins === "number") minsNode.textContent = "about " + mins + " min left";
+    else minsNode.textContent = "";
+    minsNode.hidden = !minsNode.textContent;
+    total = cycleMinutes(machine, mins);
+    if (total && typeof mins === "number") {
+      bar.hidden = false;
+      fill.style.width = Math.max(0, Math.min(100, ((total - mins) / total) * 100)) + "%";
+    }
+  }
+
+  function placePopover() {
+    var pop = popover();
+    var node = selectedId ? svg.querySelector('[data-id="' + selectedId + '"]') : null;
+    var planEl = document.getElementById("floorScroll");
+    var box;
+    var plan;
+    var margin = 8;
+    var gap = 10;
+    var bounds;
+    var width;
+    var height;
+    var sides;
+    var i;
+    var best;
+    var option;
+    var arrow;
+    if (!pop || pop.hidden || !node) return;
+    box = node.getBoundingClientRect();
+    plan = planEl ? planEl.getBoundingClientRect() : { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight, width: window.innerWidth, height: window.innerHeight };
+    if (box.width < 1 && box.height < 1) return;
+    if (box.bottom < plan.top || box.top > plan.bottom || box.right < plan.left || box.left > plan.right) {
+      clearSelection();
+      return;
+    }
+    bounds = {
+      l: Math.max(margin, plan.left + margin),
+      t: Math.max(margin, plan.top + margin),
+      r: Math.min(window.innerWidth - margin, plan.right - margin),
+      b: Math.min(window.innerHeight - margin, plan.bottom - margin)
+    };
+    width = Math.min(240, Math.max(200, bounds.r - bounds.l));
+    if (width > bounds.r - bounds.l) width = Math.max(160, bounds.r - bounds.l);
+    pop.style.width = width + "px";
+    height = pop.offsetHeight;
+    function hitsMachine(left, top) {
+      return left < box.right && left + width > box.left && top < box.bottom && top + height > box.top;
+    }
+    function inside(left, top) {
+      return left >= bounds.l - 0.5 && top >= bounds.t - 0.5 && left + width <= bounds.r + 0.5 && top + height <= bounds.b + 0.5;
+    }
+    function spot(side) {
+      var left = box.left + box.width / 2 - width / 2;
+      var top = box.top + box.height / 2 - height / 2;
+      var space = 0;
+      if (side === "right") {
+        left = box.right + gap;
+        space = bounds.r - box.right;
+      } else if (side === "left") {
+        left = box.left - gap - width;
+        space = box.left - bounds.l;
+      } else if (side === "below") {
+        top = box.bottom + gap;
+        space = bounds.b - box.bottom;
+      } else {
+        top = box.top - gap - height;
+        space = box.top - bounds.t;
+      }
+      left = Math.min(Math.max(left, bounds.l), Math.max(bounds.l, bounds.r - width));
+      top = Math.min(Math.max(top, bounds.t), Math.max(bounds.t, bounds.b - height));
+      if (hitsMachine(left, top)) {
+        if ((side === "below" || side === "above") && box.bottom + gap + height <= bounds.b + 0.5 && side === "below") {
+          top = box.bottom + gap;
+        } else if (side === "above" && box.top - gap - height >= bounds.t - 0.5) {
+          top = box.top - gap - height;
+        } else if (side === "right" && box.right + gap + width <= bounds.r + 0.5) {
+          left = box.right + gap;
+        } else if (side === "left" && box.left - gap - width >= bounds.l - 0.5) {
+          left = box.left - gap - width;
+        }
+      }
+      return { side: side, left: left, top: top, space: space, ok: inside(left, top) && !hitsMachine(left, top) };
+    }
+    sides = (window.innerWidth < 420) ? ["below", "above", "right", "left"] : ["right", "left", "below", "above"];
+    function choose() {
+      var chosen = null;
+      var n;
+      var candidate;
+      for (n = 0; n < sides.length; n++) {
+        candidate = spot(sides[n]);
+        if (!candidate.ok) continue;
+        if (!chosen || candidate.space > chosen.space) chosen = candidate;
+      }
+      return chosen;
+    }
+    best = choose();
+    if (!best) {
+      var nav = document.querySelector(".primary-nav");
+      var navBottom = nav ? nav.getBoundingClientRect().bottom : 0;
+      bounds = {
+        l: margin,
+        t: Math.max(margin, navBottom + margin),
+        r: window.innerWidth - margin,
+        b: window.innerHeight - margin
+      };
+      best = choose();
+    }
+    if (!best) best = spot(sides[0]);
+    pop.style.left = Math.round(best.left) + "px";
+    pop.style.top = Math.round(best.top) + "px";
+    pop.setAttribute("data-side", best.side);
+    if (best.side === "left" || best.side === "right") {
+      arrow = box.top + box.height / 2 - best.top;
+      arrow = Math.min(Math.max(arrow, 14), Math.max(14, height - 14));
+    } else {
+      arrow = box.left + box.width / 2 - best.left;
+      arrow = Math.min(Math.max(arrow, 14), Math.max(14, width - 14));
+    }
+    pop.style.setProperty("--arrow", Math.round(arrow) + "px");
+  }
+
   function clearSelection() {
     var nodes = svg.querySelectorAll(".machine");
     var chips = list ? list.querySelectorAll("button") : [];
     var i;
+    var pop = popover();
     for (i = 0; i < nodes.length; i++) {
       nodes[i].classList.remove("is-selected");
       nodes[i].setAttribute("aria-pressed", "false");
@@ -606,23 +822,21 @@
       chips[i].setAttribute("aria-pressed", "false");
     }
     selectedId = null;
-    if (detailTitle) detailTitle.textContent = "";
-    if (detailCopy) detailCopy.textContent = "";
-    if (detailStatus) {
-      detailStatus.textContent = "";
-      detailStatus.hidden = true;
+    popFor = null;
+    if (pop) {
+      pop.hidden = true;
+      pop.classList.remove("is-open");
     }
-    var detail = document.getElementById("floorDetail");
-    if (detail) detail.hidden = true;
   }
 
-  function showSelection(id, allowScroll) {
+  function showSelection(id, fromKeyboard) {
     var machine = findMachine(id);
     var nodes;
     var chips;
     var i;
     var on;
-    var facts;
+    var pop;
+    var fresh;
     if (!machine) return;
     nodes = svg.querySelectorAll(".machine");
     for (i = 0; i < nodes.length; i++) {
@@ -639,46 +853,31 @@
       }
     }
     selectedId = id;
-    var pocket = "";
-    if (machine.stackPosition === "top") pocket = ", top";
-    if (machine.stackPosition === "bottom") pocket = ", bottom";
-    if (detailTitle) {
-      detailTitle.textContent = (machine.type === "washer" ? "Washer " : "Dryer ") + machine.paintedNumber + pocket;
+    pop = popover();
+    if (!pop) return;
+    fresh = popFor !== id || pop.hidden;
+    fillPopover(machine);
+    if (fresh) {
+      pop.hidden = false;
+      pop.classList.remove("is-open");
+      void pop.offsetWidth;
+      pop.classList.add("is-open");
     }
-    facts = machine.sizeLb ? machine.sizeLb + " lb" : "";
-    if (detailCopy) {
-      var price = compactPrice(machine);
-      var pay = machine.hasCard ? "Card machine" : "Coin only, no live status.";
-      var statusText = statusSentence(machine);
-      var lead = [facts, machine.brand].filter(Boolean).join(" · ");
-      if (machine.prices && machine.prices.kind === "timed") {
-        detailCopy.textContent = "";
-        if (lead) detailCopy.appendChild(document.createTextNode(lead + " · "));
-        var priceNode = document.createElement("span");
-        priceNode.className = "detail-mono";
-        priceNode.textContent = price;
-        detailCopy.appendChild(priceNode);
-        detailCopy.appendChild(document.createTextNode(" · " + pay));
-      } else {
-        detailCopy.textContent = [facts, machine.brand, price, pay].filter(Boolean).join(" · ");
-      }
+    popFor = id;
+    placePopover();
+    if (fromKeyboard && fresh) {
+      var closeBtn = pop.querySelector(".machine-pop-close");
+      if (closeBtn) closeBtn.focus();
     }
-    if (detailStatus) {
-      detailStatus.textContent = statusText || "";
-      detailStatus.hidden = !statusText;
-    }
-    var detail = document.getElementById("floorDetail");
-    if (detail) detail.hidden = false;
-    if (allowScroll !== false) scrollIntoFrame(id);
   }
 
-  function select(id) {
+  function select(id, fromKeyboard) {
     if (!findMachine(id)) return;
     if (selectedId === id) {
       clearSelection();
       return;
     }
-    showSelection(id);
+    showSelection(id, fromKeyboard === true);
   }
 
   function chipLabel(machine) {
@@ -707,7 +906,7 @@
       button.setAttribute("aria-pressed", "false");
       button.textContent = chipLabel(items[i]);
       button.addEventListener("click", function (event) {
-        select(event.currentTarget.getAttribute("data-id"));
+        select(event.currentTarget.getAttribute("data-id"), event.detail === 0);
       });
       chips.appendChild(button);
     }
@@ -1605,6 +1804,8 @@
       paintLive();
       return;
     }
+    var serverMs = Date.parse(body.serverTime);
+    clockOffset = Number.isFinite(serverMs) ? serverMs - Date.now() : 0;
     rows = body.machines;
     for (i = 0; i < rows.length; i++) {
       row = rows[i];
@@ -1612,7 +1813,8 @@
       if (row.state !== "running" && row.state !== "idle" && row.state !== "offline" && row.state !== "unknown") continue;
       next[Number(row.id)] = {
         state: row.state,
-        minutesLeft: typeof row.minutesLeft === "number" ? row.minutesLeft : null
+        minutesLeft: typeof row.minutesLeft === "number" ? row.minutesLeft : null,
+        finishAt: typeof row.finishAt === "string" ? row.finishAt : null
       };
     }
     liveByFascard = next;
@@ -1651,9 +1853,49 @@
     svg.classList.toggle("is-tilted", mode === "tilted");
     if (mode === "tilted") drawOrbit();
     else drawFlat();
-    if (keep) showSelection(keep, mode === "flat");
+    if (keep) showSelection(keep, false);
     paintLive();
+    growHits();
     updateOrbitUi();
+  }
+
+  function growHits() {
+    var nodes = svg.querySelectorAll(".machine");
+    var i;
+    var node;
+    var body;
+    var vb;
+    var box;
+    var scale;
+    var need;
+    var padX;
+    var padY;
+    var hit;
+    for (i = 0; i < nodes.length; i++) {
+      node = nodes[i];
+      body = node.querySelector(".machine-body, .cab-front, .cab-top");
+      if (!body) continue;
+      try { vb = body.getBBox(); } catch (err) { continue; }
+      box = body.getBoundingClientRect();
+      if (!box.width || !vb.width) continue;
+      scale = box.width / vb.width;
+      need = 36 / scale;
+      padX = Math.max(0, (need - vb.width) / 2);
+      padY = Math.max(0, (need - vb.height) / 2);
+      hit = node.querySelector(".hit-pad");
+      if (padX < 0.4 && padY < 0.4) {
+        if (hit && hit.parentNode) hit.parentNode.removeChild(hit);
+        continue;
+      }
+      if (!hit) {
+        hit = el("rect", { class: "hit-pad" });
+        node.insertBefore(hit, node.firstChild);
+      }
+      hit.setAttribute("x", String(vb.x - padX));
+      hit.setAttribute("y", String(vb.y - padY));
+      hit.setAttribute("width", String(vb.width + padX * 2));
+      hit.setAttribute("height", String(vb.height + padY * 2));
+    }
   }
 
   function applyZoom() {
@@ -1737,6 +1979,35 @@
   bindControls();
   applyZoom();
   redraw();
+  var popRoot = popover();
+  if (popRoot) {
+    popRoot.querySelector(".machine-pop-close").addEventListener("click", function (event) {
+      event.stopPropagation();
+      clearSelection();
+    });
+  }
+  document.addEventListener("click", function (event) {
+    var target;
+    if (!selectedId) return;
+    target = event.target;
+    if (target.closest && (target.closest(".machine") || target.closest("#machinePop") || target.closest(".floor-chips"))) return;
+    clearSelection();
+  });
+  window.addEventListener("resize", function () {
+    growHits();
+    if (selectedId) placePopover();
+  });
+  window.addEventListener("scroll", function () {
+    if (selectedId) placePopover();
+  }, true);
+  window.setInterval(function () {
+    var machine;
+    if (!selectedId) return;
+    machine = findMachine(selectedId);
+    if (!machine) return;
+    fillPopover(machine);
+    placePopover();
+  }, 30000);
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) stopLive();
     else startLive();

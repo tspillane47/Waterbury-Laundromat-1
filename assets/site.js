@@ -2,11 +2,11 @@
    Add a home-page photo by appending to SLIDES:
    { src: "images/your-photo.jpg", alt: "Short description", caption: "Short caption" } */
 var SLIDES = [
-  { src: "images/mural-wall.jpg", alt: "Hand painted mural inside the laundromat", caption: "Hand painted mural" },
-  { src: "images/neon-sign.jpg", alt: "Stay Fresh neon sign", caption: "Stay Fresh neon sign" },
-  { src: "images/hours-window.jpg", alt: "Hours posted in the front window", caption: "Hours in the window" },
-  { src: "images/machines-wide.png", alt: "Row of front load washers", caption: "Front load washers" },
-  { src: "images/interior-lounge.jpg", alt: "Lounge chairs inside the laundromat", caption: "The lounge inside" }
+  { src: "images/mural-wall.jpg", alt: "Hand painted mural inside the laundromat", caption: "Hand painted mural", w: 2048, h: 1039 },
+  { src: "images/neon-sign.jpg", alt: "Stay Fresh neon sign", caption: "Stay Fresh neon sign", w: 2048, h: 1536 },
+  { src: "images/hours-window.jpg", alt: "Hours posted in the front window", caption: "Hours in the window", w: 2048, h: 1933 },
+  { src: "images/machines-wide.png", alt: "Row of front load washers", caption: "Front load washers", w: 608, h: 479 },
+  { src: "images/interior-lounge.jpg", alt: "Lounge chairs inside the laundromat", caption: "The lounge inside", w: 2047, h: 2047 }
 ];
 
 (function () {
@@ -130,6 +130,8 @@ var SLIDES = [
       img = document.createElement("img");
       img.src = SLIDES[i].src;
       img.alt = SLIDES[i].alt;
+      img.width = SLIDES[i].w;
+      img.height = SLIDES[i].h;
       img.decoding = "async";
       if (i > 0) img.loading = "lazy";
       cap = document.createElement("figcaption");

@@ -40,7 +40,9 @@ function cleanMachine(row, now) {
     minutesLeft = Math.ceil((finish - now) / 60000);
   }
   if (!future) minutesLeft = null;
-  return { id: id, state: state, minutesLeft: minutesLeft };
+  var cleaned = { id: id, state: state, minutesLeft: minutesLeft };
+  if (future) cleaned.finishAt = new Date(finish).toISOString();
+  return cleaned;
 }
 
 function rowsFrom(data) {
@@ -95,6 +97,7 @@ async function loadMachines(env, allowRetry) {
   return {
     ok: true,
     updatedAt: new Date(now).toISOString(),
+    serverTime: new Date(now).toISOString(),
     machines: machines
   };
 }
