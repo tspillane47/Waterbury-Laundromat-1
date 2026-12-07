@@ -210,20 +210,34 @@ button, input { font: inherit; }
   min-width: 44px;
   min-height: 44px;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 50%;
+  border: 0;
+  border-radius: 0;
   color: #eaf2ff;
   background: transparent;
-  filter: drop-shadow(0 0 4px rgba(190, 215, 255, 0.55));
+  box-shadow: none;
+  text-shadow: none;
+  filter: drop-shadow(0 0 5px rgba(190, 215, 255, 0.55));
+  transition: transform 160ms ease, filter 160ms ease, color 160ms ease;
 }
-.nav-social svg { width: 18px; height: 18px; display: block; }
+.nav-social svg { width: 24px; height: 24px; display: block; }
 .nav-social:hover,
 .nav-social:focus-visible {
   color: #fff;
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.7);
-  filter: drop-shadow(0 0 8px rgba(190, 215, 255, 0.9));
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 0 8px rgba(220, 232, 255, 0.95));
+  transform: translateY(-1px);
   outline: none;
+}
+.visit-strip .nav-social {
+  color: #0B1F3A;
+  filter: drop-shadow(0 0 4px rgba(31, 95, 191, 0.28));
+}
+.visit-strip .nav-social:hover,
+.visit-strip .nav-social:focus-visible {
+  color: #1F5FBF;
+  filter: drop-shadow(0 0 7px rgba(31, 95, 191, 0.5));
 }
 .footer-social { display: flex; gap: 0.35rem; margin: 0.8rem 0 0; }
 
@@ -554,6 +568,15 @@ h2 { font-size: clamp(1.8rem, 3vw, 2.6rem); margin-bottom: 1.1rem; }
   font-size: clamp(1.45rem, 2.4vw, 2rem);
   line-height: 1.2;
 }
+.offer-note {
+  display: block;
+  margin-top: 0.55rem;
+  max-width: 16rem;
+  color: rgba(11, 31, 58, 0.78);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
 
 .slider-band { padding: 4rem 0 0.5rem; }
 .slider { position: relative; }
@@ -633,6 +656,23 @@ h2 { font-size: clamp(1.8rem, 3vw, 2.6rem); margin-bottom: 1.1rem; }
 .page-title { padding: 2.1rem 0 0.2rem; }
 .page-title .lede:first-child { margin-top: 0; }
 .lede { max-width: 40rem; margin-top: 0.8rem; color: rgba(11, 31, 58, 0.78); font-size: 1.12rem; }
+#aboutStory p {
+  max-width: 40rem;
+  margin: 0 0 0.85rem;
+  color: rgba(11, 31, 58, 0.82);
+  font-size: 1.12rem;
+}
+#aboutStory p:last-child { margin-bottom: 0.15rem; }
+.dropoff {
+  margin-top: 1.7rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--line);
+}
+.dropoff h2,
+.commercial h2 { margin-bottom: 0.55rem; }
+.dropoff p,
+.commercial p { max-width: 40rem; }
+.commercial .page-actions { margin-top: 1.15rem; }
 
 .site-footer {
   margin-top: 4.5rem;
@@ -743,7 +783,10 @@ h2 { font-size: clamp(1.8rem, 3vw, 2.6rem); margin-bottom: 1.1rem; }
     min-height: 44px;
     margin-block: 0.4rem;
     padding: 0;
-    border-radius: 50%;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
   }
 }
 @media (min-width: 640px) and (max-width: 720px) {

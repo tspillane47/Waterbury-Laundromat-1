@@ -249,10 +249,10 @@
   }
 
   function addFlatNumber(group, x, y, w, h, label) {
-    addText(group, label, x + w - 3, y + h - 3, {
+    addText(group, label, x + w - 2, y + h - 2, {
       class: "machine-number",
       "text-anchor": "end",
-      "font-size": 13,
+      "font-size": 11,
       "font-weight": 800,
       "pointer-events": "none"
     });
@@ -649,6 +649,244 @@
     parent.appendChild(tag);
   }
 
+  function circleHitsBox(cx, cy, r, box) {
+    var nx = Math.max(box.x, Math.min(cx, box.x + box.w));
+    var ny = Math.max(box.y, Math.min(cy, box.y + box.h));
+    var dx = cx - nx;
+    var dy = cy - ny;
+    return dx * dx + dy * dy < r * r;
+  }
+
+  function hardwareTone(machine) {
+    return machine.type === "dryer" || machine.paintedNumber <= 4 ? "white" : "grey";
+  }
+
+  function faceSpan(machine) {
+    if (machine.facing === "front" || machine.facing === "back") return machine.w;
+    return machine.h;
+  }
+
+  function doorRadii(span, frac) {
+    var glassR = span * frac * 0.5;
+    return { glassR: glassR, rimR: glassR * 1.2 };
+  }
+
+  function flatDoorGeom(x, y, w, h, frac, panel) {
+    var pad = 1.8;
+    var areaX = x + pad;
+    var areaY = y + pad;
+    var areaW = w - pad * 2;
+    var areaH = h - pad * 2;
+    var edge;
+    var glassR;
+    var rimR;
+    var maxR;
+    var cx;
+    var cy;
+    var box;
+    var guard;
+    if (panel && panel.w >= panel.h && panel.y <= y + h * 0.45) {
+      edge = panel.y + panel.h + 1.2;
+      if (edge > areaY) {
+        areaH -= edge - areaY;
+        areaY = edge;
+      }
+    } else if (panel && panel.w >= panel.h && panel.y > y + h * 0.45) {
+      areaH = Math.max(8, panel.y - 1.2 - areaY);
+    }
+    if (panel && panel.h > panel.w && panel.x <= x + w * 0.35) {
+      edge = panel.x + panel.w + 1.2;
+      if (edge > areaX) {
+        areaW -= edge - areaX;
+        areaX = edge;
+      }
+    }
+    glassR = w * frac * 0.5;
+    rimR = glassR * 1.2;
+    maxR = Math.max(4, Math.min(areaW, areaH) / 2);
+    if (rimR > maxR) {
+      rimR = maxR;
+      glassR = rimR / 1.2;
+    }
+    cx = areaX + areaW / 2;
+    cy = areaY + areaH * 0.62;
+    if (cy - rimR < areaY) cy = areaY + rimR;
+    if (cy + rimR > areaY + areaH) cy = areaY + areaH - rimR;
+    box = { x: x + w - 16, y: y + h - 13, w: 16, h: 13 };
+    guard = 0;
+    while (guard < 8 && circleHitsBox(cx, cy, rimR + 0.8, box) && rimR > 5) {
+      rimR *= 0.92;
+      glassR = rimR / 1.2;
+      if (cy + rimR > areaY + areaH) cy = areaY + areaH - rimR;
+      guard += 1;
+    }
+    return { cx: cx, cy: cy, glassR: glassR, rimR: rimR };
+  }
+
+  function addFlatHardware(group, cx, cy, rimR) {
+    var slotH = Math.max(2.4, rimR * 0.22);
+    var slotW = Math.max(1.5, rimR * 0.1);
+    var barH = Math.max(2.1, rimR * 0.13);
+    var barW = Math.max(3.6, rimR * 0.3);
+    var hw = Math.max(1.6, rimR * 0.11);
+    var hh = Math.max(1.1, rimR * 0.065);
+    group.appendChild(el("rect", {
+      class: "door-slot",
+      x: cx + rimR * 0.72,
+      y: cy - slotH / 2,
+      width: slotW,
+      height: slotH,
+      rx: 0.55,
+      "pointer-events": "none"
+    }));
+    group.appendChild(el("rect", {
+      class: "door-handle",
+      x: cx + rimR * 0.88,
+      y: cy - barH / 2,
+      width: barW,
+      height: barH,
+      rx: barH / 2,
+      "pointer-events": "none"
+    }));
+    group.appendChild(el("rect", {
+      class: "door-hinge",
+      x: cx - rimR - hw * 0.2,
+      y: cy - rimR * 0.36,
+      width: hw,
+      height: hh,
+      rx: 0.45,
+      "pointer-events": "none"
+    }));
+    group.appendChild(el("rect", {
+      class: "door-hinge",
+      x: cx - rimR - hw * 0.2,
+      y: cy + rimR * 0.26,
+      width: hw,
+      height: hh,
+      rx: 0.45,
+      "pointer-events": "none"
+    }));
+  }
+
+  function addFlatDoor(group, geom, id) {
+    var cx = geom.cx;
+    var cy = geom.cy;
+    var glassR = geom.glassR;
+    var rimR = geom.rimR;
+    var hr = (glassR + rimR) * 0.5;
+    var a0 = -Math.PI * 0.82;
+    var a1 = -Math.PI * 0.18;
+    var x0 = cx + Math.cos(a0) * hr;
+    var y0 = cy + Math.sin(a0) * hr;
+    var x1 = cx + Math.cos(a1) * hr;
+    var y1 = cy + Math.sin(a1) * hr;
+    group.appendChild(el("circle", { class: "machine-rim", cx: cx, cy: cy, r: rimR }));
+    group.appendChild(el("circle", {
+      class: "door-shadow",
+      cx: cx,
+      cy: cy,
+      r: glassR + (rimR - glassR) * 0.48
+    }));
+    group.appendChild(el("circle", { class: "machine-glass", cx: cx, cy: cy, r: glassR }));
+    addDoorWater(group, cx, cy, glassR, id);
+    group.appendChild(el("path", {
+      class: "door-highlight",
+      d: "M " + x0.toFixed(2) + " " + y0.toFixed(2) + " A " + hr.toFixed(2) + " " + hr.toFixed(2) + " 0 0 1 " + x1.toFixed(2) + " " + y1.toFixed(2),
+      "pointer-events": "none"
+    }));
+    addFlatHardware(group, cx, cy, rimR);
+  }
+
+  function addOrbitHardware(group, spec, rimR) {
+    var pts = discPoints(spec, rimR, 0);
+    var i;
+    var right;
+    var left;
+    var top;
+    var sx = 0;
+    var sy = 0;
+    var screenR;
+    var slotW;
+    var slotH;
+    var barW;
+    var barH;
+    var hw;
+    var hh;
+    if (!pts.length) return;
+    right = left = top = pts[0];
+    for (i = 0; i < pts.length; i++) {
+      sx += pts[i].x;
+      sy += pts[i].y;
+      if (pts[i].x > right.x) right = pts[i];
+      if (pts[i].x < left.x) left = pts[i];
+      if (pts[i].y < top.y) top = pts[i];
+    }
+    sx /= pts.length;
+    sy /= pts.length;
+    screenR = Math.max(4, Math.hypot(right.x - sx, right.y - sy));
+    slotW = Math.max(1.6, screenR * 0.1);
+    slotH = Math.max(2.4, screenR * 0.2);
+    barW = Math.max(3.2, screenR * 0.3);
+    barH = Math.max(1.8, screenR * 0.12);
+    hw = Math.max(1.5, screenR * 0.12);
+    hh = Math.max(1, screenR * 0.06);
+    group.appendChild(el("rect", {
+      class: "door-slot",
+      x: right.x - slotW * 1.2,
+      y: right.y - slotH / 2,
+      width: slotW,
+      height: slotH,
+      rx: 0.5,
+      "pointer-events": "none"
+    }));
+    group.appendChild(el("rect", {
+      class: "door-handle",
+      x: right.x - barW * 0.16,
+      y: right.y - barH / 2,
+      width: barW,
+      height: barH,
+      rx: barH / 2,
+      "pointer-events": "none"
+    }));
+    group.appendChild(el("rect", {
+      class: "door-hinge",
+      x: left.x - hw * 0.3,
+      y: left.y - screenR * 0.32,
+      width: hw,
+      height: hh,
+      rx: 0.4,
+      "pointer-events": "none"
+    }));
+    group.appendChild(el("rect", {
+      class: "door-hinge",
+      x: left.x - hw * 0.3,
+      y: left.y + screenR * 0.22,
+      width: hw,
+      height: hh,
+      rx: 0.4,
+      "pointer-events": "none"
+    }));
+    group.appendChild(el("line", {
+      class: "door-highlight",
+      x1: top.x - screenR * 0.32,
+      y1: top.y + screenR * 0.06,
+      x2: top.x + screenR * 0.32,
+      y2: top.y + screenR * 0.06,
+      "pointer-events": "none"
+    }));
+  }
+
+  function addOrbitDoor(group, spec, radii, machine) {
+    var tone = hardwareTone(machine);
+    var glassR = radii.glassR;
+    var rimR = radii.rimR;
+    addDisc(group, spec, rimR, tone === "white" ? "#d5dee6" : "#b4bec6", "machine-rim", 0);
+    addDisc(group, spec, glassR + (rimR - glassR) * 0.48, "#2a333c", "door-shadow", 0);
+    addDisc(group, spec, glassR, "#141c26", "machine-glass", 0);
+    addOrbitDoorWater(group, spec, glassR, machine.id);
+    addOrbitHardware(group, spec, rimR);
+  }
+
   function facingPanel(machine, x, y, w, h) {
     var t = 7;
     if (machine.facing === "front") return { x: x + 6, y: y + h - t, w: w - 12, h: t };
@@ -658,44 +896,36 @@
 
   function drawWasher(machine) {
     var group = el("g", { class: machineClass(machine) });
-    var cx = machine.x + machine.w / 2;
-    var cy = machine.y + machine.h / 2;
-    var radius = Math.min(machine.w, machine.h) * 0.15;
     var panel = facingPanel(machine, machine.x, machine.y, machine.w, machine.h);
-    var tagY = machine.facing === "back" ? machine.y + 20 : machine.y + machine.h - 16;
+    var geom = flatDoorGeom(machine.x, machine.y, machine.w, machine.h, 0.65, panel);
+    var sizeY = geom.cy - geom.rimR - 3;
+    var tagY = sizeY - 12;
+    if (sizeY < machine.y + 11) sizeY = machine.y + 11;
+    if (tagY < machine.y + 4) tagY = machine.y + machine.h + 12;
     group.appendChild(el("rect", {
       class: "machine-body",
       x: machine.x, y: machine.y, width: machine.w, height: machine.h, rx: 8
     }));
     addFlatLiquid(group, machine, machine.x, machine.y, machine.w, machine.h);
-    group.appendChild(el("circle", {
-      class: "machine-rim",
-      cx: cx,
-      cy: cy,
-      r: radius
-    }));
-    group.appendChild(el("circle", {
-      class: "machine-glass",
-      cx: cx,
-      cy: cy,
-      r: radius * 0.72
-    }));
-    addDoorWater(group, cx, cy, radius * 0.72, machine.id);
+    addFlatDoor(group, geom, machine.id);
     group.appendChild(el("rect", {
       class: "cab-panel",
       x: panel.x, y: panel.y, width: panel.w, height: panel.h, rx: 2
     }));
     addStartButtons(group, panel);
     addFlatNumber(group, machine.x, machine.y, machine.w, machine.h, String(machine.paintedNumber));
-    addText(group, machine.sizeLb + " lb", cx, machine.facing === "back" ? machine.y + machine.h - 12 : machine.y + 16, {
+    addText(group, machine.sizeLb + " lb", machine.x + 5, sizeY, {
       class: "machine-size",
-      "text-anchor": "middle",
-      fill: "#1d5f8a",
-      "font-size": 12,
+      "text-anchor": "start",
+      fill: "#08345c",
+      stroke: "#f7fbff",
+      "stroke-width": 0.55,
+      "paint-order": "stroke fill",
+      "font-size": 10,
       "font-weight": 800,
       "pointer-events": "none"
     });
-    drawPriceTag(group, machine, cx, tagY, "middle");
+    drawPriceTag(group, machine, geom.cx, tagY, "middle");
     wrapMotion(group);
     arm(group, machine);
     svg.appendChild(group);
@@ -718,35 +948,30 @@
   function drawPocket(machine, x, y, w, h, isTop) {
     var group = el("g", { class: machineClass(machine) });
     var second = isTop ? "top" : "bottom";
+    var panel = { x: x + 3, y: y + 1, w: w - 6, h: 5 };
+    var geom;
     if (showPrices) second = priceTagText(machine);
-    var doorX = x + 16;
-    var doorY = y + h / 2;
-    var doorR = Math.min(8, h * 0.22);
+    geom = flatDoorGeom(x, y, w, h, 0.55, panel);
     group.appendChild(el("rect", {
       class: "machine-body",
       x: x, y: y, width: w, height: h,
       rx: 6
     }));
     addFlatLiquid(group, machine, x, y, w, h);
-    group.appendChild(el("circle", {
-      class: "machine-rim",
-      cx: doorX, cy: doorY, r: doorR
-    }));
-    group.appendChild(el("circle", {
-      class: "machine-glass",
-      cx: doorX, cy: doorY, r: doorR * 0.68
-    }));
-    addDoorWater(group, doorX, doorY, doorR * 0.68, machine.id);
+    addFlatDoor(group, geom, machine.id);
     group.appendChild(el("rect", {
       class: "cab-panel",
-      x: x + 2, y: y + h - 7, width: w - 4, height: 6, rx: 1
+      x: panel.x, y: panel.y, width: panel.w, height: panel.h, rx: 1
     }));
-    addStartButtons(group, { x: x + 2, y: y + h - 7, w: w - 4, h: 6 });
+    addStartButtons(group, panel);
     addFlatNumber(group, x, y, w, h, String(machine.paintedNumber));
-    addText(group, second, x + w / 2 + 4, y + h * 0.78, {
+    addText(group, second, x - 3, y + h * 0.62, {
       class: showPrices ? "price-tag-text" : "machine-size",
-      "text-anchor": "middle",
-      fill: showPrices ? "#0c3058" : "#1d5f8a",
+      "text-anchor": "end",
+      fill: showPrices ? "#f7fbff" : "#08345c",
+      stroke: showPrices ? "#0c3058" : "#f7fbff",
+      "stroke-width": 0.45,
+      "paint-order": "stroke fill",
       "font-size": 9,
       "font-weight": 800,
       "pointer-events": "none"
@@ -1407,13 +1632,43 @@
     return best;
   }
 
-  function addCornerNumber(group, machine, z) {
+  function addCornerNumber(group, machine, z, spec, rimR) {
     var p = labelCorner(machine, z);
+    var pts;
+    var i;
+    var cx;
+    var cy;
+    var screenR;
+    var dx;
+    var dy;
+    var dist;
+    var need;
     if (!p) return;
-    addText(group, String(machine.paintedNumber), p.x - 1, p.y - 1, {
+    if (spec && rimR) {
+      pts = discPoints(spec, rimR, 0);
+      if (pts.length) {
+        cx = 0;
+        cy = 0;
+        for (i = 0; i < pts.length; i++) {
+          cx += pts[i].x;
+          cy += pts[i].y;
+        }
+        cx /= pts.length;
+        cy /= pts.length;
+        screenR = Math.hypot(pts[0].x - cx, pts[0].y - cy);
+        dx = p.x - cx;
+        dy = p.y - cy;
+        dist = Math.hypot(dx, dy) || 1;
+        need = screenR + 18;
+        if (dist < need) {
+          p = { x: cx + (dx / dist) * need, y: cy + (dy / dist) * need };
+        }
+      }
+    }
+    addText(group, String(machine.paintedNumber), p.x, p.y, {
       class: "machine-number",
       "text-anchor": "end",
-      "font-size": 13,
+      "font-size": 11,
       "font-weight": 800,
       "pointer-events": "none"
     });
@@ -1537,10 +1792,11 @@
   function drawOrbitWasher(machine) {
     var paints = cabinetPaint(machine);
     var group = el("g", { class: machineClass(machine) });
-    var body0 = 3;
-    var body1 = 32;
+    var radii = doorRadii(faceSpan(machine), 0.65);
+    var body0 = 4;
+    var body1 = body0 + radii.rimR * 2 + 12;
+    var doorZ = body0 + radii.rimR + 3;
     var spec;
-    var radius;
     var panel;
     appendBox(group, machine.x, machine.y, machine.w, machine.h, 0, body0, paints, "base");
     appendBox(group, machine.x, machine.y, machine.w, machine.h, body0, body1, paints, "body");
@@ -1548,15 +1804,10 @@
     panel = panelBox(machine, body1);
     appendBox(group, panel.x, panel.y, panel.w, panel.h, panel.z0, panel.z1, paints, "panel");
     addOrbitButtons(group, panel);
-    spec = doorSpec(machine, 18);
-    if (faceVisible(spec.normal)) {
-      radius = Math.min(machine.w, machine.h) * 0.15;
-      addDisc(group, spec, radius, "#d5dee6", "machine-rim", 0);
-      addDisc(group, spec, radius * 0.62, "#121820", "machine-glass", 0);
-      addOrbitDoorWater(group, spec, radius * 0.62, machine.id);
-    }
-    addCornerNumber(group, machine, body0 + 2);
-    addReadout(group, machine, numberSpot(machine, 18, body1 + 2));
+    spec = doorSpec(machine, doorZ);
+    if (faceVisible(spec.normal)) addOrbitDoor(group, spec, radii, machine);
+    addCornerNumber(group, machine, body0 + 1.5, spec, radii.rimR);
+    addReadout(group, machine, numberSpot(machine, doorZ, body1 + 2));
     wrapMotion(group);
     arm(group, machine);
     enqueue(footprintNear(machine.x, machine.y, machine.w, machine.h, 1), group);
@@ -1568,39 +1819,36 @@
     var y = top.y;
     var w = top.w;
     var h = top.h;
-    var base1 = 3;
-    var low1 = 30;
-    var high1 = 58;
+    var radii = doorRadii(faceSpan(top), 0.55);
+    var pocket = radii.rimR * 2 + 11;
+    var base1 = 4;
+    var low1 = base1 + pocket;
+    var high1 = low1 + pocket;
+    var lowerZ = base1 + radii.rimR + 2.4;
+    var upperZ = low1 + radii.rimR + 2.4;
     var lower = el("g", { class: machineClass(bottom) });
     var upper = el("g", { class: machineClass(top) });
     var spec;
-    var radius = Math.min(w, h) * 0.13;
+    var upperPanel;
     appendBox(lower, x, y, w, h, 0, base1, paints, "base");
     appendBox(lower, x, y, w, h, base1, low1, paints, "body");
     addOrbitLiquid(lower, bottom, x, y, w, h, base1, low1);
-    spec = doorSpec(bottom, (base1 + low1) / 2);
-    if (faceVisible(spec.normal)) {
-      addDisc(lower, spec, radius, "#d5dee6", "machine-rim", 0);
-      addDisc(lower, spec, radius * 0.62, "#121820", "machine-glass", 0);
-      addOrbitDoorWater(lower, spec, radius * 0.62, bottom.id);
-    }
-    addCornerNumber(lower, bottom, base1 + 1);
-    addOrbitButtons(lower, panelBox(bottom, low1 - 3));
-    addReadout(lower, bottom, numberSpot(bottom, (base1 + low1) / 2, low1));
+    spec = doorSpec(bottom, lowerZ);
+    if (faceVisible(spec.normal)) addOrbitDoor(lower, spec, radii, bottom);
+    addCornerNumber(lower, bottom, base1 + 1, spec, radii.rimR);
+    addOrbitButtons(lower, panelBox(bottom, low1 - 3.2));
+    addReadout(lower, bottom, numberSpot(bottom, lowerZ, low1));
     wrapMotion(lower);
     arm(lower, bottom);
     appendBox(upper, x, y, w, h, low1, high1, paints, "body");
     addOrbitLiquid(upper, top, x, y, w, h, low1, high1);
-    appendBox(upper, x - 2, y + 5, 9, h - 10, low1 - 1, low1 + 14, paints, "panel");
-    addOrbitButtons(upper, { x: x - 2, y: y + 5, w: 9, h: h - 10, z1: low1 + 14 });
-    spec = doorSpec(top, low1 + (high1 - low1) * 0.62);
-    if (faceVisible(spec.normal)) {
-      addDisc(upper, spec, radius, "#d5dee6", "machine-rim", 0);
-      addDisc(upper, spec, radius * 0.62, "#121820", "machine-glass", 0);
-      addOrbitDoorWater(upper, spec, radius * 0.62, top.id);
-    }
-    addCornerNumber(upper, top, low1 + 1);
-    addReadout(upper, top, numberSpot(top, low1 + (high1 - low1) * 0.62, high1));
+    upperPanel = panelBox(top, high1);
+    appendBox(upper, upperPanel.x, upperPanel.y, upperPanel.w, upperPanel.h, upperPanel.z0, upperPanel.z1, paints, "panel");
+    addOrbitButtons(upper, upperPanel);
+    spec = doorSpec(top, upperZ);
+    if (faceVisible(spec.normal)) addOrbitDoor(upper, spec, radii, top);
+    addCornerNumber(upper, top, low1 + 1, spec, radii.rimR);
+    addReadout(upper, top, numberSpot(top, upperZ, high1));
     wrapMotion(upper);
     arm(upper, top);
     enqueue(footprintNear(x, y, w, h, 1), lower);

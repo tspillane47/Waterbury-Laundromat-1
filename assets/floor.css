@@ -99,8 +99,35 @@
 #floorSvg .machine { cursor: pointer; }
 #floorSvg .machine.tone-white .machine-body { fill: #f4f7f8; stroke: #9ad8ff; stroke-width: 0.7; }
 #floorSvg .machine.tone-grey .machine-body { fill: #9aa6af; stroke: #9ad8ff; stroke-width: 0.7; }
-#floorSvg:not(.is-tilted) .machine-rim { fill: none; stroke: #d5dee6; stroke-width: 1.2; pointer-events: none; }
-#floorSvg:not(.is-tilted) .machine-glass { fill: #1b2430; stroke: none; pointer-events: none; }
+#floorSvg:not(.is-tilted) .machine-rim {
+  fill: #c5ced6;
+  stroke: #f2f6f8;
+  stroke-width: 1.05;
+  pointer-events: none;
+}
+#floorSvg:not(.is-tilted) .machine.tone-white .machine-rim { fill: #d7e0e6; }
+#floorSvg:not(.is-tilted) .machine.tone-grey .machine-rim { fill: #b4bec6; }
+#floorSvg:not(.is-tilted) .door-shadow { fill: #24303a; pointer-events: none; }
+#floorSvg:not(.is-tilted) .machine-glass {
+  fill: #141c26;
+  stroke: #0b1016;
+  stroke-width: 1.25;
+  pointer-events: none;
+}
+#floorSvg .door-highlight {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.82);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+#floorSvg .door-slot { fill: #12181e; pointer-events: none; }
+#floorSvg .machine.tone-white .door-handle { fill: #e4ebf1; stroke: #7f8c96; stroke-width: 0.55; }
+#floorSvg .machine.tone-grey .door-handle { fill: #d5dee6; stroke: #5c6770; stroke-width: 0.5; }
+#floorSvg .machine.tone-white .door-hinge { fill: #7f8c96; }
+#floorSvg .machine.tone-grey .door-hinge { fill: #4e5962; }
+#floorSvg .door-handle,
+#floorSvg .door-hinge { pointer-events: none; }
 #floorSvg:not(.is-tilted) .cab-panel { fill: #2c343c; }
 #floorSvg .machine-number {
   fill: #f7fbff;

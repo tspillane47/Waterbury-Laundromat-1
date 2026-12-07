@@ -42,8 +42,9 @@
 </nav>
 <main>
   <div class="wrap page-title">
+    <h2 id="aboutHeading" hidden>Our story</h2>
+    <div id="aboutStory" hidden></div>
     <p class="lede" id="aboutIntro">Waterbury Laundromat is in Waterbury Village. Self-service laundry and wash, dry, and fold. 21 washers and 16 dryers. Open every day 6:00 am to 9:00 pm.</p>
-    <p class="lede" id="aboutStory" hidden></p>
     <img class="about-mark" src="images/logo-diecut.png" width="1119" height="593" alt="Waterbury Laundromat" loading="lazy">
     <img class="about-photo" id="aboutPhoto" alt="Waterbury Laundromat" hidden>
     <div class="visit-strip">
@@ -70,6 +71,10 @@
     <div>
       <p class="footer-name">Waterbury Laundromat</p>
       <p>5 Park Row<br>Waterbury Village, VT 05676</p>
+      <p class="footer-social">
+        <a class="nav-social" href="https://www.instagram.com/waterburylaundromat" target="_blank" rel="noopener noreferrer" aria-label="Waterbury Laundromat on Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor"/></svg></a>
+        <a class="nav-social" href="https://www.facebook.com/Waterburylaundromat/" target="_blank" rel="noopener noreferrer" aria-label="Waterbury Laundromat on Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14.2 8.2h2.1V5.6h-2.2c-2.2 0-3.3 1.3-3.3 3.3V10H8.6v2.5h2.2V19h2.7v-6.5h2.2l.4-2.5h-2.6V9.1c0-.6.2-.9.9-.9z"/></svg></a>
+      </p>
     </div>
     <div>
       <p><a href="tel:+18023914447">(802) 391-4447</a></p>
@@ -101,10 +106,21 @@
   var story = (data.story || "").trim();
   var photo = (data.photo || "").trim();
   var storyEl = document.getElementById("aboutStory");
+  var headingEl = document.getElementById("aboutHeading");
   var photoEl = document.getElementById("aboutPhoto");
-  if (story) {
-    storyEl.textContent = story;
+  var parts;
+  var i;
+  var para;
+  if (story && storyEl) {
+    parts = story.split(/\n\s*\n/);
+    for (i = 0; i < parts.length; i++) {
+      if (!parts[i].trim()) continue;
+      para = document.createElement("p");
+      para.textContent = parts[i].trim();
+      storyEl.appendChild(para);
+    }
     storyEl.hidden = false;
+    if (headingEl) headingEl.hidden = false;
   }
   if (photo) {
     photoEl.src = photo;
