@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>3D study: Waterbury Laundromat</title>
+  <link rel="stylesheet" href="assets/three/poc.css">
+</head>
+<body>
+  <main class="wrap">
+    <p class="kicker">Waterbury Laundromat</p>
+    <h1>3D study</h1>
+    <p class="note">Study only. Not the live floor plan.</p>
+    <div class="view">
+      <div id="stage"></div>
+      <div id="labels"></div>
+    </div>
+    <section id="fallback" hidden>
+      <p data-fallback-copy></p>
+      <a class="link" href="/machines">Open the floor plan</a>
+    </section>
+    <section id="controls" class="controls">
+      <div class="row">
+        <span>Camera</span>
+        <button type="button" data-view="overhead">Overhead</button>
+        <button type="button" data-view="perspective">Perspective</button>
+        <button type="button" data-view="close">Dryer close up</button>
+        <button type="button" data-view="reset">Reset camera</button>
+      </div>
+      <div class="row">
+        <span>Washer</span>
+        <button type="button" data-finish="white" aria-pressed="true">White</button>
+        <button type="button" data-finish="steel" aria-pressed="false">Stainless</button>
+      </div>
+      <div class="row">
+        <span>Washer status</span>
+        <button type="button" data-machine="washer" data-state="open">Open</button>
+        <button type="button" data-machine="washer" data-state="run24" aria-pressed="true">24 min</button>
+        <button type="button" data-machine="washer" data-state="run6">6 min</button>
+        <button type="button" data-machine="washer" data-state="unknown">Unknown</button>
+        <button type="button" data-machine="washer" data-state="offline">Offline</button>
+      </div>
+      <div class="row">
+        <span>Dryer top</span>
+        <button type="button" data-machine="dryer-top" data-state="open" aria-pressed="true">Open</button>
+        <button type="button" data-machine="dryer-top" data-state="run24">24 min</button>
+        <button type="button" data-machine="dryer-top" data-state="run6">6 min</button>
+        <button type="button" data-machine="dryer-top" data-state="unknown">Unknown</button>
+        <button type="button" data-machine="dryer-top" data-state="offline">Offline</button>
+      </div>
+      <div class="row">
+        <span>Dryer bottom</span>
+        <button type="button" data-machine="dryer-bottom" data-state="open">Open</button>
+        <button type="button" data-machine="dryer-bottom" data-state="run24">24 min</button>
+        <button type="button" data-machine="dryer-bottom" data-state="run6" aria-pressed="true">6 min</button>
+        <button type="button" data-machine="dryer-bottom" data-state="unknown">Unknown</button>
+        <button type="button" data-machine="dryer-bottom" data-state="offline">Offline</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="assets/three/poc.js"></script>
+</body>
+</html>
