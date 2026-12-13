@@ -33,34 +33,60 @@ Acceptance:
 - Bundle, triangles, draw calls, and frame rate are measured and written down.
 - No existing page, API, or machine value changes. Nothing from `images/Store map/` is committed.
 
-## Phase 2. Model library
+## Phase 2. Model library and top-down camera
 
-Build the repeated machines as parametric factories, still not placed in the real room.
+Done on this branch. The test page is `poc-3d-phase2.html`. It is not in the nav or the sitemap, and it sends `noindex`.
 
-Models:
+What the page shows:
 
-- White and stainless front load washers at 20, 30, 40, 45, and 60 lb, same door language, size changed from config.
-- Huebsch stacked dryer, two pockets, shared by all eight stacks.
-- Simple versions of the counter, soap and change boxes, chairs, and the storefront, only as solid masses. No product labels that invent brands.
+- All 37 machines from `data/machines.js` on a plain dark gray floor. No walls. Walls stay in phase 3.
+- One procedural builder per type, driven by the machine record: size, brand, facing, stack, and type. Front loaders scale with `sizeLb`. Stacked dryer pockets match the phase 1 cabinet, with one control band between the doors.
+- A single dryer builder exists. The registry has no single dryers, so the page places none.
+- Fixtures that are actually in the data: soap, change, office, the L counter, chairs, armchairs, the table, a low storefront strip, the entrance, and the plan labels. No invented kiosk.
+- A number plate on the top face, bottom right, the same corner the flat plan uses. Stacked pockets split that top in half.
+- `setStatus(id, state, minutesLeft)` paints the top edge and the door. Blue is running, amber is 10 minutes or less, green is Open, gray is unknown or coin only, red is offline. Coin only machines stay gray. A running door has a blue fill that follows minutes left over the cycle estimate.
+- The camera opens straight down, framed to the whole floor on a phone and on a desktop. The first vertical drag eases to about 55 degrees over 600 ms, then orbit, pinch, and pan take over. Top view and Reset return to the flat start. A second tap in the same spot does too. `prefers-reduced-motion` snaps.
+- Tapping a machine shows a small popover with status and time left. The page does not scroll.
+- The test page has sample buttons: all idle, random mix, all running, one offline.
+- The view redraws only when the camera moves, a status changes, or a transition is running. `?perf=1` and `?force2d=1` still work. `?force2d=1` does not download Three.js.
+
+Files:
+
+- `poc-3d-phase2.html`, `assets/three/phase2.css`, `assets/three/phase2-boot.js`
+- `assets/three/storeView.js`, `storeMath.js`, `storeMaterials.js`, `cameraRig.js`
+- `assets/three/models/frontLoader.js`, `stackDryer.js`, `singleDryer.js`, `doorKit.js`, `topFrames.js`, `numberLabels.js`, `fixtures.js`, `geos.js`, `instanceUtil.js`
+- `tools/three-build/entry.js` and `assets/vendor/three.min.js`, rebuilt so the bundle exports `InstancedMesh`
+
+Measured in headless Chrome on this Mac, 13 Dec 2026. This is a desktop GPU, not a phone.
+
+| View | Pixel ratio | Draws | Triangles | fps while the camera eased |
+| --- | --- | --- | --- | --- |
+| 1280 x 800 | 1 | 46 | 33,370 | 60 |
+| 390 x 844 | 2 | 46 | 33,370 | 62 |
+
+The scene is 21 washers, 8 dryer stacks, 0 single dryers, 19 fixture meshes. Load of the view module was about 50 to 150 ms. A physical mid range phone was not in the test, so the 50 fps phone target is not confirmed.
+
+Problems found:
+
+- Finish is not in the data. The page treats Wascomat, and Speed Queen at 40 lb and up, as brushed steel. Huebsch and the smaller Speed Queens stay white. Phase 3 should confirm that with the owner.
+- The entrance record has no `y`. The slab uses the same street edge as the flat plan (`floor.y + floor.h`). The storefront is a low glass strip, not a wall.
+- Dryer number plates are small in the full store frame. They read clearly once the view is closer. Washer numbers read in the full frame.
+- The fps overlay used to fall after the camera stopped, because an idle on demand loop draws no frames. It now ignores those gaps and reports the rate while frames are actually drawing.
+
+## Phase 3 readiness
+
+The machines, fixtures, scale (`0.01` m per diagram unit), and facing helpers already match the registry. Phase 3 should add walls around `floorBounds` without moving those objects. Keep the same camera fit, and add a little margin so a wall does not clip the frame. `setStatus` is the seam for live data in phase 4. Do not fetch `/api/status` until that phase. Confirm the steel assumption before locking materials. Entrance height and the window strip are placeholders.
+
+## Phase 3. Walls
+
+The machines and fixtures are already on the floor. This phase adds the room shell.
 
 Acceptance:
 
-- Each factory takes a config object. No one off mesh for a single painted number.
-- Shared geometries across instances. Materials cloned only where color or glow must differ.
-- Triangle and draw call budgets from phase 1 still hold per machine type.
-- Side by side check against the reference photos for door size, panel, and handle. Photos stay outside git.
-
-## Phase 3. Room and exact layout
-
-Place every machine from `window.MACHINES` and the fixtures from `window.FIXTURES`.
-
-Acceptance:
-
-- Diagram `x, y, w, h` map to the floor with one scale constant. Relative positions match the registry. Facing matches `front`, `back`, and `into-room`.
-- Each dryer stack is one cabinet. Top and bottom pockets keep their painted numbers and ids.
-- The room reads as the real plan: front island, middle island, back wall, right wall, counter, entrance toward the street.
-- Overhead view matches the flat plan's arrangement closely enough to check a number by eye.
-- Still no live fetch. Sample status is allowed for lighting checks.
+- Walls follow the room outline. The floor, machine coordinates, and facing stay as phase 2 left them.
+- The entrance and storefront replace the placeholder strip and slab.
+- Overhead view still matches the flat plan closely enough to check a number by eye.
+- Still no live fetch.
 
 ## Phase 4. Live status
 
