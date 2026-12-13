@@ -121,6 +121,21 @@ Suggested additions, visible in the store photos and not added, because they are
 - The security camera and the folding rack above the counter
 - Printed graphics on the soap and change machines (the boxes themselves are already in the scene)
 
+## Front gap
+
+The 3D room used to leave a long empty stretch between the front seating and the first washer row. In `data/machines.js` units (100 units = 1 m = 3.28 ft):
+
+| | Units | Feet |
+| --- | --- | --- |
+| Inside face of the front wall to the front edge of washers 1 to 4 | 370 | 12.1 |
+| Back edge of the armchairs to that same washer edge | 260 | 8.5 |
+
+The flat plan draws those same coordinates, so the 2D page has the same gap. The reference map image is marked not to scale and looks tighter than the numbers. The photos show dryers 15 and 16 already at the front window, with a walkway of several feet between the armchairs and washers 1 to 4, not an empty hall.
+
+`layoutFrontShift` in `assets/three/layoutShift.js` moves the machine block toward the street without editing `data/machines.js`. The default is 30 units (1.0 ft). Soap, change, and the office move with the block, and the back wall comes forward by the same amount, so the back aisle stays as it was. The counter, chairs, windows, and door stay. The slider stops at 34. Past that, dryers 13 to 16 would cross the glass. A one-machine-depth gap in front of the chairs would need about 178 units, which the photos do not support and the front dryers cannot spare.
+
+`?tune=1` on the phase 3, 4, and 5 pages shows the slider and a Copy value button. `?overlay=1` logs `layout shift: 30 units toward the front` and `layout check: 0 differences`. The outlines include that shift, so the 30 units are not counted as a mismatch. `machines.html` has no 3D view, so it has no slider.
+
 ## Phase 4 readiness
 
 `setStatus(id, state, minutesLeft)` on the phase 3 page is the seam. Do not fetch `/api/status` until phase 4. Join rows on `fascardId`. Coin only machines already stay gray inside `resolveStatus`. "Just finished" is still not implemented. The poll rules below stay the same. Status colors are unlit, so a live update will not pick up the wall color.

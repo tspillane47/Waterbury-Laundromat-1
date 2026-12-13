@@ -21,6 +21,7 @@ import { addNumbers } from "./models/numberLabels.js";
 import { disposeGeos, unitCircle } from "./models/geos.js";
 import { createInstances, setInstance, flush } from "./models/instanceUtil.js";
 import { addRoom } from "./room.js";
+import { shiftMachines, shiftBlockFixtures } from "./layoutShift.js";
 import { groupMachines, machineTitle, footprint, SCALE } from "./storeMath.js";
 import { createStatusClient } from "./statusClient.js";
 
@@ -31,10 +32,10 @@ const boxScale = new Vector3();
 export function start(cap, loadMs, options) {
   const showDemo = !!(options && options.showDemo);
   const stage = document.getElementById("stage");
-  const machines = window.MACHINES || [];
-  const fixtures = (window.FIXTURES || []).filter((item) => {
+  const machines = shiftMachines(window.MACHINES || []);
+  const fixtures = shiftBlockFixtures((window.FIXTURES || []).filter((item) => {
     return item.kind !== "windows" && item.kind !== "door" && item.kind !== "label";
-  });
+  }));
   const grouped = groupMachines(machines);
   const renderer = new WebGLRenderer({
     antialias: !cap.weak,

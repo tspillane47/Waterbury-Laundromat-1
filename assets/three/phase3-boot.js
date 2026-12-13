@@ -1,5 +1,8 @@
 import { assess } from "./capability.js";
 import { showFallback } from "./ui.js";
+import { mountTune } from "./tune.js";
+
+mountTune();
 
 const cap = assess();
 const overlay = new URLSearchParams(window.location.search).get("overlay") === "1";

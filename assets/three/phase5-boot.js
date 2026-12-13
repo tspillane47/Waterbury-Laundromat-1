@@ -1,6 +1,9 @@
 import { assess } from "./capability.js";
 import { createStatusClient } from "./statusClient.js";
 import { mountCustomer } from "./customerChrome.js";
+import { mountTune } from "./tune.js";
+
+mountTune();
 
 const cap = assess();
 const params = new URLSearchParams(window.location.search);

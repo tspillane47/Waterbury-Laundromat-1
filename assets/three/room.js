@@ -13,6 +13,7 @@ import {
   Vector3
 } from "../vendor/three.min.js";
 import { SCALE } from "./storeMath.js";
+import { layoutFrontShift } from "./layoutShift.js";
 import { unitBox, unitCircle } from "./models/geos.js";
 import { createInstances, setInstance, flush } from "./models/instanceUtil.js";
 
@@ -36,15 +37,16 @@ export function roomConfig() {
   const floor = src.floor;
   const windows = fixtures.find((item) => item.id === "storefront");
   const door = fixtures.find((item) => item.id === "entrance");
+  const shift = layoutFrontShift() * SCALE;
   const outer = {
     minX: room.x * SCALE,
-    minZ: room.y * SCALE,
+    minZ: room.y * SCALE + shift,
     maxX: (room.x + room.w) * SCALE,
     maxZ: (room.y + room.h) * SCALE
   };
   const inner = {
     minX: floor.x * SCALE,
-    minZ: floor.y * SCALE,
+    minZ: floor.y * SCALE + shift,
     maxX: (floor.x + floor.w) * SCALE,
     maxZ: (floor.y + floor.h) * SCALE
   };
@@ -73,7 +75,8 @@ export function roomConfig() {
       maxX: outer.maxX + 0.22,
       minZ: outer.minZ - 0.22,
       maxZ: outer.maxZ + 0.22
-    }
+    },
+    layoutFrontShift: layoutFrontShift()
   };
 }
 

@@ -458,6 +458,35 @@ body[data-mode="list"] #hint { display: none; }
 #demoPanel[hidden] { display: none; }
 #demoPanel:not([hidden]) { display: contents; }
 
+.tune {
+  position: fixed;
+  left: 12px;
+  bottom: 72px;
+  z-index: 7;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: min(420px, calc(100% - 24px));
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--deep);
+  color: var(--cream);
+  border: 1px solid var(--line);
+}
+
+.tune label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.tune input[type="range"] { width: 140px; min-height: 44px; }
+.tune p { margin: 0; font-size: 13px; font-weight: 700; }
+
 .perf {
   position: fixed;
   right: 10px;
