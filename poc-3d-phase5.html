@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>3D study, phase 5: Waterbury Laundromat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/three/phase5.css">
+</head>
+<body>
+  <div class="app">
+    <header class="summary">
+      <div class="summary-copy" aria-live="polite">
+        <h1>Waterbury Laundromat</h1>
+        <p class="note">Study only. Not the live floor plan.</p>
+        <p data-washers>Washers: 0 not running, 0 running</p>
+        <p data-dryers>Dryers: 0 not running, 0 running</p>
+        <p id="nextLine" hidden></p>
+      </div>
+      <p id="liveBadge" class="live-badge"><span class="live-dot" aria-hidden="true"></span><span data-live-text>Status unavailable</span></p>
+    </header>
+    <div class="filter-wrap">
+      <div class="filters" role="toolbar" aria-label="Filters">
+        <button type="button" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" data-filter="washer" aria-pressed="false">Washers</button>
+        <button type="button" data-filter="dryer" aria-pressed="false">Dryers</button>
+        <button type="button" data-filter="idle" aria-pressed="false">Not running</button>
+        <button type="button" data-filter="running" aria-pressed="false">Running</button>
+        <button type="button" data-filter="card" aria-pressed="false">Card accepted</button>
+        <button type="button" data-filter="coin" aria-pressed="false">Coin only</button>
+        <button type="button" data-size-open aria-pressed="false" aria-expanded="false" aria-controls="sizeSheet">Size</button>
+      </div>
+      <div id="sizeSheet" class="size-sheet" role="dialog" aria-label="Size" hidden>
+        <button type="button" data-size="all" aria-pressed="true">Any size</button>
+        <button type="button" data-size="20" aria-pressed="false">20 lb</button>
+        <button type="button" data-size="30" aria-pressed="false">30 lb</button>
+        <button type="button" data-size="40" aria-pressed="false">40 lb and up</button>
+        <button type="button" data-close-size>Close</button>
+      </div>
+    </div>
+    <p id="matchCount" aria-live="polite">37 machines</p>
+    <div class="view">
+      <div id="stage"></div>
+      <p id="hint">Swipe to tilt</p>
+      <p id="mapEmpty" class="empty" hidden>No machines match. Try a different filter.</p>
+      <div id="list" hidden>
+        <div class="list-bar">
+          <label class="sort">Sort
+            <select id="sort" aria-label="Sort the list">
+              <option value="time">Time left</option>
+              <option value="number">Number</option>
+              <option value="size">Size</option>
+            </select>
+          </label>
+        </div>
+        <p id="listEmpty" class="empty" hidden>No machines match. Try a different filter.</p>
+        <ul id="listRows" aria-label="Machines"></ul>
+      </div>
+      <p id="flatNote" class="flat-note" hidden>3D is off for this link. The list still works. <a href="/machines">Floor plan</a></p>
+    </div>
+    <section id="sheet" class="sheet" role="dialog" aria-labelledby="sheetTitle" hidden>
+      <div class="sheet-bar">
+        <button type="button" class="sheet-handle" data-sheet-handle aria-label="Drag down to close">
+          <span aria-hidden="true"></span>
+        </button>
+        <button type="button" class="sheet-close" data-close-sheet aria-label="Close">×</button>
+      </div>
+      <div id="sheetBody" class="sheet-body"></div>
+    </section>
+    <section id="controls" class="controls">
+      <button type="button" data-camera="top">Top view</button>
+      <button type="button" data-camera="reset">Reset</button>
+      <div class="mode" role="group" aria-label="View">
+        <button type="button" data-mode="map" aria-pressed="true">Map</button>
+        <button type="button" data-mode="list" aria-pressed="false">List</button>
+      </div>
+      <span id="demoPanel" hidden>
+        <button type="button" data-demo="idle">All idle</button>
+        <button type="button" data-demo="mix">Random mix</button>
+        <button type="button" data-demo="running">All running</button>
+        <button type="button" data-demo="offline">One offline</button>
+      </span>
+    </section>
+  </div>
+  <script src="data/machines.js"></script>
+  <script src="data/machine-photos.js"></script>
+  <script type="module" src="assets/three/phase5-boot.js"></script>
+</body>
+</html>

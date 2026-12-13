@@ -1,0 +1,354 @@
+import {
+  WebGLRenderer,
+  Scene,
+  PerspectiveCamera,
+  HemisphereLight,
+  DirectionalLight,
+  AmbientLight,
+  Raycaster,
+  Vector3,
+  Quaternion,
+  SRGBColorSpace,
+  ACESFilmicToneMapping
+} from "../vendor/three.min.js";
+import { createStoreMaterials } from "./storeMaterials.js";
+import { createCameraRig } from "./cameraRig.js";
+import { addFrontLoaders } from "./models/frontLoader.js";
+import { addStackedDryers } from "./models/stackDryer.js";
+import { addSingleDryers } from "./models/singleDryer.js";
+import { addFixtures } from "./models/fixtures.js";
+import { addNumbers } from "./models/numberLabels.js";
+import { disposeGeos, unitCircle } from "./models/geos.js";
+import { createInstances, setInstance, flush } from "./models/instanceUtil.js";
+import { addRoom } from "./room.js";
+import { groupMachines, footprint, SCALE } from "./storeMath.js";
+import { isFiltering, isMatch, mixHex } from "./customerState.js";
+
+const flat = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
+const boxPos = new Vector3();
+const boxScale = new Vector3();
+
+export function start(cap, loadMs, options) {
+  const client = options.client;
+  const chrome = options.chrome;
+  const stage = document.getElementById("stage");
+  const machines = window.MACHINES || [];
+  const fixtures = (window.FIXTURES || []).filter((item) => {
+    return item.kind !== "windows" && item.kind !== "door" && item.kind !== "label";
+  });
+  const grouped = groupMachines(machines);
+  const renderer = new WebGLRenderer({
+    antialias: !cap.weak,
+    alpha: false,
+    powerPreference: "high-performance"
+  });
+  const ratioCap = cap.saveData ? 1 : (cap.weak ? 1.5 : 2);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratioCap));
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.96;
+  renderer.shadowMap.enabled = false;
+  renderer.setClearColor(0x07142a, 1);
+  stage.appendChild(renderer.domElement);
+  renderer.domElement.setAttribute("aria-label", "3D store map");
+  renderer.domElement.tabIndex = 0;
+
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(38, 1, 0.08, 80);
+  const materials = createStoreMaterials(renderer, scene);
+  const hemi = new HemisphereLight(0xc5d4e4, 0x3a342c, 0.32);
+  const warm = new DirectionalLight(0xffe2b0, 0.72);
+  warm.position.set(5, 8, 4);
+  const cool = new DirectionalLight(0xb7d4ee, 0.38);
+  cool.position.set(5, 3, 16);
+  scene.add(hemi, warm, cool, new AmbientLight(0xfff2e2, 0.1));
+
+  const room = addRoom(scene);
+  const washers = addFrontLoaders(scene, grouped.washers, materials);
+  const stacks = addStackedDryers(scene, grouped.pairs, materials);
+  const singles = addSingleDryers(scene, grouped.singles, materials);
+  const fixtureMeshes = addFixtures(scene, fixtures, materials);
+  addDryerShadows(scene, grouped.pairs, materials);
+  const handles = washers.handles.concat(stacks.handles, singles.handles);
+  const byId = new Map(handles.map((handle) => [handle.id, handle]));
+  addNumbers(scene, materials.number, handles.map((handle) => handle.number));
+
+  let selected = null;
+  const raycaster = new Raycaster();
+  const pointer = { x: 0, y: 0 };
+  const pickMeshes = [];
+  handles.forEach((handle) => {
+    handle.meshRoles.forEach((role) => {
+      if (role.mesh && pickMeshes.indexOf(role.mesh) < 0) pickMeshes.push(role.mesh);
+    });
+  });
+
+  let raf = 0;
+  let dirty = true;
+  let frames = 0;
+  let fpsStamp = performance.now();
+  let lastFrame = 0;
+  let lastStep = performance.now();
+  let fps = 0;
+  const perf = cap.perf ? perfBox() : null;
+
+  function queue() {
+    dirty = true;
+    if (!document.hidden && !raf) raf = requestAnimationFrame(loop);
+  }
+
+  function requestFrame() {
+    if (!document.hidden && !raf) raf = requestAnimationFrame(loop);
+  }
+
+  function flushAll() {
+    washers.flush();
+    stacks.flush();
+    singles.flush();
+  }
+
+  function tone(handle) {
+    const view = handle.view || { color: 0x8a9096, fill: 0 };
+    const active = isFiltering(chrome.getFilter());
+    const match = isMatch(handle.machine, view, chrome.getFilter());
+    if (!active || match) {
+      const color = active ? mixHex(view.color, 0xf6efe3, 0.42) : view.color;
+      return { color, fill: view.fill, selected: selected === handle.id };
+    }
+    return {
+      color: mixHex(view.color, 0x141820, 0.78),
+      fill: view.fill * 0.2,
+      selected: false
+    };
+  }
+
+  function paint(handle) {
+    const look = tone(handle);
+    const shown = handle.shown == null ? look.fill : handle.shown;
+    const full = handle.view ? handle.view.fill : 0;
+    const fill = look.fill === full ? shown : shown * 0.2;
+    handle.apply({ color: look.color, fill }, look.selected);
+  }
+
+  function paintAll() {
+    handles.forEach((handle) => paint(handle));
+    flushAll();
+  }
+
+  function sync() {
+    handles.forEach((handle) => {
+      handle.view = client.getStatus(handle.id);
+      if (cap.reduced || handle.shown == null) handle.shown = handle.view.fill;
+    });
+    paintAll();
+    queue();
+  }
+
+  function stepFills(now) {
+    const dt = Math.min(80, now - lastStep);
+    lastStep = now;
+    let moving = false;
+    handles.forEach((handle) => {
+      const target = handle.view ? handle.view.fill : 0;
+      if (handle.shown == null) handle.shown = cap.reduced ? target : 0;
+      const next = cap.reduced ? target : handle.shown + (target - handle.shown) * Math.min(1, dt / 480);
+      const settled = Math.abs(next - target) < 0.004;
+      const shown = settled ? target : next;
+      if (Math.abs(shown - handle.shown) > 0.0004) {
+        handle.shown = shown;
+        paint(handle);
+        moving = true;
+      } else {
+        handle.shown = shown;
+      }
+      if (!settled) moving = true;
+    });
+    if (moving) flushAll();
+    return moving;
+  }
+
+  handles.forEach((handle) => {
+    handle.view = client.getStatus(handle.id);
+    handle.shown = cap.reduced ? handle.view.fill : 0;
+    paint(handle);
+  });
+  flushAll();
+
+  function idFromHit(hit) {
+    for (let i = 0; i < handles.length; i++) {
+      const handle = handles[i];
+      for (let r = 0; r < handle.meshRoles.length; r++) {
+        const role = handle.meshRoles[r];
+        if (role.mesh !== hit.object || role.instanceId !== hit.instanceId) continue;
+        if (role.stack) {
+          const mid = (role.stack.y + role.stack.h / 2) * SCALE;
+          return hit.point.z < mid ? role.stack.top.id : role.stack.bottom.id;
+        }
+        return handle.id;
+      }
+    }
+    return null;
+  }
+
+  function pickAt(clientX, clientY) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(pickMeshes, false);
+    for (let i = 0; i < hits.length; i++) {
+      const id = idFromHit(hits[i]);
+      if (id) return id;
+    }
+    return null;
+  }
+
+  function focus(id) {
+    const handle = byId.get(id);
+    if (!handle) return;
+    selected = id;
+    const box = footprint(handle.machine);
+    rig.focus(box.cx, box.cz);
+    paintAll();
+    queue();
+  }
+
+  function clear() {
+    selected = null;
+    paintAll();
+    queue();
+  }
+
+  function loop(now) {
+    raf = 0;
+    const moving = rig.update();
+    const filling = stepFills(now);
+    if (moving || dirty || filling) {
+      room.update(camera);
+      renderer.render(scene, camera);
+      dirty = false;
+      sample(now);
+    }
+    if (moving || filling) requestFrame();
+  }
+
+  function sample(now) {
+    if (now - lastFrame > 80) {
+      frames = 0;
+      fpsStamp = now;
+    }
+    lastFrame = now;
+    frames += 1;
+    if (!perf || now - fpsStamp < 500) return;
+    fps = Math.round(frames * 1000 / (now - fpsStamp));
+    frames = 0;
+    fpsStamp = now;
+    const info = renderer.info.render;
+    perf.textContent = [
+      "fps " + fps,
+      "draws " + info.calls,
+      "triangles " + info.triangles,
+      "load " + Math.round(loadMs) + " ms",
+      "units " + handles.length,
+      "pixel ratio " + renderer.getPixelRatio()
+    ].join("\n");
+  }
+
+  function resize() {
+    const w = stage.clientWidth || 1;
+    const h = stage.clientHeight || 1;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    rig.resize(camera.aspect);
+    queue();
+  }
+
+  const rig = createCameraRig(camera, renderer.domElement, {
+    bounds: room.config.bounds,
+    reduced: cap.reduced,
+    onChange: queue,
+    onTap(x, y) {
+      const id = pickAt(x, y);
+      if (!id) return;
+      focus(id);
+      if (options.onPick) options.onPick(id);
+    },
+    onHint() {
+      const hint = document.getElementById("hint");
+      if (hint) hint.classList.add("is-gone");
+    }
+  });
+
+  document.querySelectorAll("[data-camera]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const name = button.getAttribute("data-camera");
+      if (name === "top") rig.topView();
+      if (name === "reset") rig.reset();
+    });
+  });
+
+  window.addEventListener("resize", resize);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+    } else queue();
+  });
+  window.addEventListener("pagehide", () => {
+    if (raf) cancelAnimationFrame(raf);
+    rig.dispose();
+    materials.dispose();
+    room.dispose();
+    disposeGeos();
+    renderer.dispose();
+  });
+
+  resize();
+  queue();
+
+  return {
+    sync,
+    repaint() {
+      paintAll();
+      queue();
+    },
+    focus,
+    clear,
+    resize,
+    pose: () => rig.pose(),
+    stats() {
+      renderer.render(scene, camera);
+      return {
+        loadMs: Math.round(loadMs),
+        calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        units: handles.length,
+        fixtures: fixtureMeshes.length,
+        objects: scene.children.length,
+        pixelRatio: renderer.getPixelRatio(),
+        fps
+      };
+    }
+  };
+}
+
+function addDryerShadows(scene, pairs, materials) {
+  if (!pairs.length) return;
+  const mesh = createInstances(unitCircle, materials.shadow, pairs.length);
+  pairs.forEach((pair, index) => {
+    const box = footprint(pair.top);
+    const span = Math.max(box.x1 - box.x0, box.z1 - box.z0) * 0.55;
+    setInstance(mesh, index, boxPos.set(box.cx, 0.008, box.cz), flat, boxScale.set(span, span, 1));
+  });
+  flush(mesh);
+  scene.add(mesh);
+}
+
+function perfBox() {
+  const el = document.createElement("div");
+  el.className = "perf";
+  document.body.appendChild(el);
+  return el;
+}

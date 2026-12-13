@@ -104,6 +104,18 @@ export function createCameraRig(camera, dom, options) {
     startTween(PHI_TOP, fitRadius, center, "top");
   }
 
+  function focus(x, z) {
+    const next = new Vector3(
+      MathUtils.clamp(x, bounds.minX, bounds.maxX),
+      0.45,
+      MathUtils.clamp(z, bounds.minZ, bounds.maxZ)
+    );
+    tilted = true;
+    if (options.onHint) options.onHint();
+    const close = Math.max(controls.minDistance + 0.4, Math.min(5.2, tiltRadius * 0.42));
+    startTween(PHI_TILT, close, next, "orbit");
+  }
+
   function beginTilt() {
     if (mode !== "top" || tween) return;
     tilted = true;
@@ -240,6 +252,7 @@ export function createCameraRig(camera, dom, options) {
     resize,
     topView: goTop,
     reset: goTop,
+    focus,
     dispose() {
       controls.dispose();
       dom.removeEventListener("pointerdown", onPointerDown);
