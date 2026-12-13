@@ -77,16 +77,53 @@ Problems found:
 
 The machines, fixtures, scale (`0.01` m per diagram unit), and facing helpers already match the registry. Phase 3 should add walls around `floorBounds` without moving those objects. Keep the same camera fit, and add a little margin so a wall does not clip the frame. `setStatus` is the seam for live data in phase 4. Do not fetch `/api/status` until that phase. Confirm the steel assumption before locking materials. Entrance height and the window strip are placeholders.
 
-## Phase 3. Walls
+## Phase 3. Room shell and exact layout
 
-The machines and fixtures are already on the floor. This phase adds the room shell.
+Done on this branch. The test page is `poc-3d-phase3.html`. It is not in the nav or the sitemap, and it sends `noindex`. Phase 2 stays as it was.
 
-Acceptance:
+The room footprint is one config in `assets/three/room.js`, taken from `window.FLOOR` (scale `0.01` m per diagram unit):
 
-- Walls follow the room outline. The floor, machine coordinates, and facing stay as phase 2 left them.
-- The entrance and storefront replace the placeholder strip and slab.
-- Overhead view still matches the flat plan closely enough to check a number by eye.
-- Still no live fetch.
+| | Diagram | Meters |
+| --- | --- | --- |
+| Room | x 32, y 44, w 936, h 1088 | 9.36 by 10.88, origin at 0.32, 0.44 |
+| Open floor | x 50, y 62, w 900, h 1052 | 9.00 by 10.52, origin at 0.50, 0.62 |
+| Wall thickness | room edge to floor edge, 18 units | 0.18 |
+
+Cutaway heights, easy to change in that same config: side and back walls 1.15 m, wood wainscot 0.46 m, white trim 0.04 m. The front storefront is taller, 1.85 m, with a 0.16 m sill and glass up to 1.52 m. These heights are a low cutaway, not a measured ceiling. The wall nearest the camera drops when the view is tilted, so it does not block the room. Overhead, every wall stays up. The camera bounds include the outer room plus 0.22 m, so the top view fits the front wall on a phone and on a desktop.
+
+The floor is gray tile with grout, a light gloss, and warm light pools. A cool pool sits inside the front glass. Contact shadows are flat circles, not shadow maps. Status colors stay on unlit materials, so the blue walls do not tint them.
+
+The storefront and the closed entry door use the `storefront` and `entrance` records. The door has no `y` in the data, so it sits on the street edge of the open floor, the same place the flat plan uses. Plan labels are text, not objects, so this page does not draw them.
+
+`?overlay=1` draws the machine, floor, and room outlines in the top view. The console reports `layout check: 0 differences` for all 37 machines against `x`, `y`, `w`, and `h`.
+
+Files:
+
+- `poc-3d-phase3.html`, `assets/three/phase3-boot.js`, `assets/three/room.js`, `assets/three/roomView.js`
+
+Measured in headless Chrome on this Mac, 13 Dec 2026. This is a desktop GPU, not a phone.
+
+| View | Pixel ratio | Draws | Triangles | fps while the camera eased |
+| --- | --- | --- | --- | --- |
+| 1280 x 800, overlay on | 1 | 64 | 35,888 | 62 |
+| 390 x 844 | 2 | 63 | 34,016 | 62 |
+
+`?force2d=1` does not download Three.js. A physical mid range phone was not in the test.
+
+Suggested additions, visible in the store photos and not added, because they are not in `data/machines.js`:
+
+- Drop ceiling and the fluorescent panels
+- Wall mural, bubble graphics, the painted clothesline, and the name on the glass
+- Wall fans, the wall clock, and the window air conditioners
+- Lost and found sign and the other posted notices
+- The interior white door and the small windows on the back wall (the data has an office box, not a door)
+- Floor mats, the hanging plant, magazines, and the trash can
+- The security camera and the folding rack above the counter
+- Printed graphics on the soap and change machines (the boxes themselves are already in the scene)
+
+## Phase 4 readiness
+
+`setStatus(id, state, minutesLeft)` on the phase 3 page is the seam. Do not fetch `/api/status` until phase 4. Join rows on `fascardId`. Coin only machines already stay gray inside `resolveStatus`. "Just finished" is still not implemented. The poll rules below stay the same. Status colors are unlit, so a live update will not pick up the wall color.
 
 ## Phase 4. Live status
 

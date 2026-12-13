@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>3D study, phase 3: Waterbury Laundromat</title>
+  <link rel="stylesheet" href="assets/three/phase2.css">
+</head>
+<body>
+  <header class="top">
+    <p class="kicker">Waterbury Laundromat</p>
+    <h1>3D study, phase 3</h1>
+    <p class="note">Study only. Not the live floor plan.</p>
+    <p class="note" id="overlayNote" hidden>Layout overlay is on. Outlines show in the top view.</p>
+  </header>
+  <div class="view">
+    <div id="stage"></div>
+    <p id="hint">Swipe to tilt</p>
+    <div id="popover" hidden>
+      <p data-title></p>
+      <p data-status></p>
+    </div>
+  </div>
+  <section id="fallback" hidden>
+    <p data-fallback-copy></p>
+    <a href="/machines">Open the floor plan</a>
+  </section>
+  <section id="controls" class="controls">
+    <button type="button" data-camera="top">Top view</button>
+    <button type="button" data-camera="reset">Reset</button>
+    <button type="button" data-demo="idle">All idle</button>
+    <button type="button" data-demo="mix">Random mix</button>
+    <button type="button" data-demo="running">All running</button>
+    <button type="button" data-demo="offline">One offline</button>
+  </section>
+  <script src="data/machines.js"></script>
+  <script type="module" src="assets/three/phase3-boot.js"></script>
+</body>
+</html>
