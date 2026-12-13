@@ -8,14 +8,14 @@ Status colors, for every phase that shows live or sample status:
 | --- | --- | --- |
 | Blue | Running, more than 10 minutes left | Minutes left, for example "24 min" |
 | Amber | Running, 10 minutes or less left | Minutes left, for example "6 min" |
-| Green | Idle, and it has been idle for at least 10 minutes | Open |
+| Green | Idle | Not running |
 | Just finished | The machine was running and has just gone idle | Just finished |
-| Gray | Unknown, coin only, or no row in the payload | No live status |
-| Red | FasCard offline, or `outOfService: true` on the machine record | Offline. Say "Out of service" only when the data flag is set |
+| Gray | Unknown, missing from the feed, or coin only | "Status unavailable", or "Coin only, status not tracked" |
+| Red | FasCard offline, or `outOfService: true` on the machine record | Offline |
 
-Coin only machines are never shown as Open. FasCard idle does not prove the drum is empty, so a fresh idle after a running cycle stays on "Just finished" for a short time (about 3 minutes) before it can become Open. That memory lives in the browser. The API does not send a finished time today, and this plan does not add one.
+Coin only machines are never shown as Not running. FasCard idle does not prove the drum is empty. A "Just finished" hold is not in the 3D scene yet. The API does not send a finished time today, and this plan does not add one.
 
-The current SVG plan uses a 5 minute "almost done" estimate and does not use these colors. Leave that page alone until a phase explicitly replaces its tilted view.
+The 3D scene never says Open or Available for idle, because idle does not mean the machine is empty. The current SVG plan uses a 5 minute "almost done" estimate and does not use these colors. Leave that page alone until a phase explicitly replaces its tilted view.
 
 ## Phase 1. Audit and proof of concept
 
@@ -127,16 +127,42 @@ Suggested additions, visible in the store photos and not added, because they are
 
 ## Phase 4. Live status
 
-Connect the twin to the same `/api/status` the SVG page uses. Do not change the function.
+Done on this branch. The test page is `poc-3d-phase4.html`. It is not in the nav or the sitemap, and it sends `noindex`. Phases 2 and 3 stay as they were. `api/status.js` was not changed.
 
-Acceptance:
+The client is `assets/three/statusClient.js`. It fetches `GET /api/status` on load and every 30 seconds while the tab is visible, pauses while hidden, and fetches again as soon as the tab is visible. A request times out after 8 seconds. A bad payload or a thrown error stays out of the render loop.
 
-- Poll on load and every 30 seconds while visible. Stop when hidden. Ignore a payload that is not `ok`, or whose `updatedAt` is older than 3 minutes.
-- Join on `fascardId`, never on painted number.
-- Colors follow the table at the top of this plan. Coin only stays gray.
-- "Just finished" uses a local timer after a machine leaves `running`. It does not require a new API field.
-- Minutes count down from `finishAt` and `serverTime`, same idea as `remainingMinutes` in `floorplan.js`.
-- A failed fetch leaves machines gray rather than inventing Open.
+The response used today is `ok`, `updatedAt`, `serverTime`, and `machines[]` with `id`, `state`, `minutesLeft`, and `finishAt` when a finish time is still ahead. `id` is the FasCard id. Each machine is joined with `fascardId` from `data/machines.js`. The client does not hardcode painted numbers. Washers 19, 20, and 21 and dryers 9 through 16 pick up the ids already stored on those records.
+
+Stale rules:
+
+- The last good payload is kept.
+- A failed fetch keeps showing that payload and marks the badge stale.
+- If the payload is older than 2 minutes, or there has never been a good fetch, every tracked machine is gray with "Status unavailable".
+- Between fetches, minutes left count down locally. When `finishAt` is present on a running row, the countdown uses that time and `serverTime`. A finish time in the past on an idle row is not shown as running.
+- The corner badge says "Live. Updated X sec ago" with a green dot, or "Offline data, last updated X min ago" when the feed is stale.
+
+Labels: running is blue, or amber at 10 minutes or less, with "X min left". Idle is green "Not running". Offline, including `outOfService` on the record, is red "Offline". Unknown or missing is gray "Status unavailable". Coin only machines stay gray: "Coin only, status not tracked".
+
+`DRYER_STATUS_TRUSTED` at the top of `statusClient.js` defaults to true. Set it to false and every card dryer turns gray with "Dryer status not available". Coin dryers stay on the coin only line. Dryers that have never reported running still follow the same rules. An idle dryer says "Not running".
+
+The door fill is an estimate. The feed has no start time, so the level is minutes left divided by the longest minutes left seen for that machine during the current cycle, and it falls back to `TYPICAL_CYCLE_MINUTES` in the same file. The level eases to the new value. Exact fill needs a `startAt` field in the API later.
+
+`?mock=1` feeds a mix of running, amber, idle, offline, and missing rows through that same client. `?mock=stale` simulates a failed feed with data already 3 minutes old. With no flag, a local page that cannot reach `/api/status` goes gray. The status buttons from phase 2 show only for `?mock=1` or `?demo=1`. On the Vercel preview, the real `/api/status` is used with no flag.
+
+A check of all 37 machines on `?mock=1` resolved every one: 12 coin only, and the other 25 each had a status. Washer 21 (FasCard 22) came back running. Dryer 9 (FasCard 109) came back unavailable because that mock row is omitted, which is the missing-feed case, not a lookup by painted number 9.
+
+Measured in headless Chrome on this Mac, 13 Dec 2026, with `?mock=1` and `?perf=1`. This is a desktop GPU, not a phone.
+
+| View | Pixel ratio | Draws | Triangles | fps while the camera eased |
+| --- | --- | --- | --- | --- |
+| 1280 x 800 | 1 | 63 | 34,064 | 60 |
+| 390 x 844 | 2 | 63 | 34,064 | 62 |
+
+Files: `poc-3d-phase4.html`, `assets/three/phase4-boot.js`, `assets/three/phase4.css`, `assets/three/statusClient.js`, `assets/three/liveView.js`.
+
+## Phase 5 readiness
+
+The live colors, the popover (number, size, status, time left, and the price already on the machine record), and `getStatus(machineId)` are in place. Phase 5 is the customer view: filters, a list, and a details panel with photos. Do not fetch a new status shape for that. Keep the coin only and "Not running" rules. The flat SVG plan stays one tap away.
 
 ## Phase 5. Customer interface
 
@@ -147,7 +173,7 @@ Acceptance:
 - Tap selects one washer or one dryer pocket. The existing popover content (number, size, price, status) can move to a panel that does not cover the machine.
 - Reset, overhead, and a default aisle view. Orbit stays available.
 - Labels are readable at phone width. Tap targets stay at least 44 px.
-- Copy has no em dashes. No claim that a machine is empty unless the rules above say Open.
+- Copy has no em dashes. No claim that a machine is empty. Idle says "Not running".
 - The SVG flat plan remains one tap away.
 
 ## Phase 6. Performance and fallback
