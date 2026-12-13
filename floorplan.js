@@ -2594,6 +2594,7 @@
   function startLive() {
     stopLive();
     if (demoOn || document.hidden) return;
+    if (window.__floorLiveHold) return;
     pullStatus();
     liveTimer = window.setInterval(pullStatus, 30000);
   }
@@ -2773,4 +2774,5 @@
   });
   startMotion();
   startLive();
+  window.__applyFloorStatus = acceptLive;
 })();

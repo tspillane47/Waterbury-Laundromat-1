@@ -187,16 +187,31 @@ export function createStatusClient(machines, options) {
     }
   }
 
+  function share(body) {
+    if (!body || !options.onPayload) return;
+    try {
+      options.onPayload(body);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
   async function poll() {
+    let body = null;
     try {
       if (mode === "stale") throw new Error("mock failure");
-      const body = mode === "live" ? mockPayload(list, 0) : await fetchStatus();
+      body = mode === "live" ? mockPayload(list, 0) : await fetchStatus();
       accept(body);
       failed = false;
     } catch (err) {
       failed = true;
-      if (mode === "stale" && !lastGood) accept(stalePayload(list));
+      body = null;
+      if (mode === "stale" && !lastGood) {
+        body = stalePayload(list);
+        accept(body);
+      }
     }
+    share(body);
     emit();
   }
 

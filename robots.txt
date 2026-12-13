@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /machines-classic
+Disallow: /machines-classic.html
 
 Sitemap: https://waterburylaundromat.com/sitemap.xml

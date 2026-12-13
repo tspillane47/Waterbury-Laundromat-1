@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Live machine availability: Waterbury Laundromat</title>
-<meta name="description" content="Live machine availability at Waterbury Laundromat. 21 washers and 16 dryers at 5 Park Row, Waterbury Village. Card machines can show live status.">
+<meta name="description" content="Live machine availability at Waterbury Laundromat. A map of 21 washers and 16 dryers at 5 Park Row, Waterbury Village. Card machines can show live status.">
 <link rel="canonical" href="https://waterburylaundromat.com/machines">
 <meta name="theme-color" content="#07142A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,6 +14,7 @@
 <script>document.documentElement.classList.add("js");</script>
 <link rel="stylesheet" href="assets/site.css">
 <link rel="stylesheet" href="assets/floor.css">
+<link rel="stylesheet" href="assets/three/machines.css">
 </head>
 <body data-page="machines">
 <a class="skip" href="#content">Skip to content</a>
@@ -45,47 +46,146 @@
   <header class="page-title">
     <p class="lede">Every washer and dryer, in the same places as the store. Card machines can show live status.</p>
   </header>
-  <section class="plan-panel" aria-label="Floor plan">
-    <p class="demo-badge" id="demoBadge" hidden>Demo, not live</p>
-    <canvas class="plan-bubbles" id="planBubbles" aria-hidden="true"></canvas>
-    <div class="floor-toolbar">
-      <div class="floor-controls">
-        <div class="floor-toggle" role="group" aria-label="Plan view">
-          <button type="button" id="viewFlat" aria-pressed="true">Flat</button>
-          <button type="button" id="viewTilted" aria-pressed="false">Tilted</button>
-        </div>
-        <button type="button" class="floor-toggle-btn" id="showPrices" aria-pressed="false">Show prices</button>
-        <div class="floor-orbit" id="orbitControls" hidden>
-          <button type="button" id="orbitLeft" aria-label="Turn left">‹</button>
-          <span class="orbit-side" id="orbitSide">Front</span>
-          <button type="button" id="orbitRight" aria-label="Turn right">›</button>
-        </div>
-        <div class="floor-zoom" role="group" aria-label="Map zoom">
-          <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
-          <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
-        </div>
+  <noscript>
+    <p class="lede">The map needs JavaScript. Machine types and prices are listed below.</p>
+  </noscript>
+  <section class="twin" aria-label="Machine map">
+    <div class="twin-bar">
+      <div class="twin-toggle" role="group" aria-label="Map style">
+        <button type="button" data-style="3d" aria-pressed="true">3D view</button>
+        <button type="button" data-style="flat" aria-pressed="false">Flat view</button>
+      </div>
+      <div class="twin-toggle" role="group" aria-label="Camera">
+        <button type="button" data-camera="top">Top view</button>
+        <button type="button" data-camera="reset">Reset</button>
+      </div>
+      <div class="twin-toggle" role="group" aria-label="View">
+        <button type="button" data-mode="map" aria-pressed="true">Map</button>
+        <button type="button" data-mode="list" aria-pressed="false">List</button>
+      </div>
+      <span id="demoPanel" hidden>
+        <button type="button" data-demo="idle">All idle</button>
+        <button type="button" data-demo="mix">Random mix</button>
+        <button type="button" data-demo="running">All running</button>
+        <button type="button" data-demo="offline">One offline</button>
+      </span>
+    </div>
+    <p id="twinNote" class="twin-note" hidden></p>
+    <p id="twinExit" class="twin-exit" hidden>Top view and Flat view leave look-around.</p>
+    <div class="summary">
+      <div class="summary-copy" aria-live="polite">
+        <p data-washers>Washers: 0 not running, 0 running</p>
+        <p data-dryers>Dryers: 0 not running, 0 running</p>
+        <p id="nextLine" hidden></p>
+      </div>
+      <p id="liveBadge" class="live-badge"><span class="live-dot" aria-hidden="true"></span><span data-live-text>Status unavailable</span></p>
+    </div>
+    <div class="filter-wrap">
+      <div class="filters" role="toolbar" aria-label="Filters">
+        <button type="button" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" data-filter="washer" aria-pressed="false">Washers</button>
+        <button type="button" data-filter="dryer" aria-pressed="false">Dryers</button>
+        <button type="button" data-filter="idle" aria-pressed="false">Not running</button>
+        <button type="button" data-filter="running" aria-pressed="false">Running</button>
+        <button type="button" data-filter="card" aria-pressed="false">Card accepted</button>
+        <button type="button" data-filter="coin" aria-pressed="false">Coin only</button>
+        <button type="button" data-size-open aria-pressed="false" aria-expanded="false" aria-controls="sizeSheet">Size</button>
+      </div>
+      <div id="sizeSheet" class="size-sheet" role="dialog" aria-label="Size" hidden>
+        <button type="button" data-size="all" aria-pressed="true">Any size</button>
+        <button type="button" data-size="20" aria-pressed="false">20 lb</button>
+        <button type="button" data-size="30" aria-pressed="false">30 lb</button>
+        <button type="button" data-size="40" aria-pressed="false">40 lb and up</button>
+        <button type="button" data-close-size>Close</button>
       </div>
     </div>
-    <p class="floor-fallback" id="floorFallback">Open this page in a browser to see the floor plan.</p>
-    <p class="live-summary" id="liveSummary" hidden></p>
-    <div class="hud">
-      <div class="floor-scroll" id="floorScroll">
-        <svg id="floorSvg" role="group" aria-label="Waterbury Laundromat floor plan"></svg>
+    <p id="matchCount" aria-live="polite">37 machines</p>
+    <div class="twin-stage">
+      <p id="twinProgress" class="twin-progress" hidden>Loading the 3D room</p>
+      <div id="stage" aria-label="3D map of the laundromat">
+        <p id="hint">Tap a machine to look closer</p>
+      </div>
+      <div id="flatPlan" class="plan-panel">
+        <p class="demo-badge" id="demoBadge" hidden>Demo, not live</p>
+        <div class="floor-toolbar">
+          <div class="floor-controls">
+            <div class="floor-toggle" role="group" aria-label="Plan view">
+              <button type="button" id="viewFlat" aria-pressed="true">Flat</button>
+              <button type="button" id="viewTilted" aria-pressed="false">Tilted</button>
+            </div>
+            <button type="button" class="floor-toggle-btn" id="showPrices" aria-pressed="false">Show prices</button>
+            <div class="floor-orbit" id="orbitControls" hidden>
+              <button type="button" id="orbitLeft" aria-label="Turn left">‹</button>
+              <span class="orbit-side" id="orbitSide">Front</span>
+              <button type="button" id="orbitRight" aria-label="Turn right">›</button>
+            </div>
+            <div class="floor-zoom" role="group" aria-label="Map zoom">
+              <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
+              <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
+            </div>
+          </div>
+        </div>
+        <p class="floor-fallback" id="floorFallback">Open this page in a browser to see the floor plan.</p>
+        <p class="live-summary" id="liveSummary" hidden></p>
+        <div class="hud">
+          <div class="floor-scroll" id="floorScroll">
+            <svg id="floorSvg" role="group" aria-label="Waterbury Laundromat floor plan"></svg>
+          </div>
+        </div>
+        <p class="floor-hint">Tap a machine for size and price.</p>
+        <p class="floor-hint">Live status for card machines updates about every 30 seconds. Coin machines do not show status.</p>
+        <p class="floor-hint">Blue and shaking means running. The blue level shows time left.</p>
+        <ul class="floor-legend" id="floorLegend">
+          <li><span class="floor-swatch floor-swatch-white" aria-hidden="true"></span> White washer, 1 to 4</li>
+          <li><span class="floor-swatch floor-swatch-grey" aria-hidden="true"></span> Grey washer</li>
+          <li><span class="floor-swatch floor-swatch-white" aria-hidden="true"></span> White dryer</li>
+          <li><span class="floor-swatch floor-swatch-selected" aria-hidden="true"></span> Selected.</li>
+        </ul>
+        <details class="floor-list">
+          <summary>Machine list</summary>
+          <div class="floor-groups" id="floorList"></div>
+        </details>
+      </div>
+      <p id="mapEmpty" class="empty" hidden>No machines match. Try a different filter.</p>
+      <p id="flatNote" class="flat-note" hidden></p>
+      <div id="list" hidden>
+        <div class="list-bar">
+          <label class="sort">Sort
+            <select id="sort" aria-label="Sort the list">
+              <option value="time">Time left</option>
+              <option value="number">Number</option>
+              <option value="size">Size</option>
+            </select>
+          </label>
+        </div>
+        <p id="listEmpty" class="empty" hidden>No machines match. Try a different filter.</p>
+        <ul id="listRows" aria-label="Machines"></ul>
       </div>
     </div>
-    <p class="floor-hint">Tap a machine for size and price.</p>
-    <p class="floor-hint">Live status for card machines updates about every 30 seconds. Coin machines do not show status.</p>
-    <p class="floor-hint">Blue and shaking means running. The blue level shows time left.</p>
-    <ul class="floor-legend" id="floorLegend">
-      <li><span class="floor-swatch floor-swatch-white" aria-hidden="true"></span> White washer, 1 to 4</li>
-      <li><span class="floor-swatch floor-swatch-grey" aria-hidden="true"></span> Grey washer</li>
-      <li><span class="floor-swatch floor-swatch-white" aria-hidden="true"></span> White dryer</li>
-      <li><span class="floor-swatch floor-swatch-selected" aria-hidden="true"></span> Selected.</li>
+    <p id="mapSummary" class="visually-hidden">The picture is a map of the store. Status, time left, and prices are written in the list and the details panel.</p>
+    <p class="twin-key">Blue means running. Amber means 10 minutes or less. Green means not running. Gray means coin only or status unavailable.</p>
+    <section id="sheet" class="sheet" role="dialog" aria-labelledby="sheetTitle" hidden>
+      <div class="sheet-bar">
+        <button type="button" class="sheet-handle" data-sheet-handle aria-label="Drag down to close">
+          <span aria-hidden="true"></span>
+        </button>
+        <button type="button" class="sheet-close" data-close-sheet aria-label="Close">×</button>
+      </div>
+      <div id="sheetBody" class="sheet-body"></div>
+    </section>
+  </section>
+  <section class="open-block">
+    <h2>Machine types and prices</h2>
+    <ul class="price-static">
+      <li>Washers 1 and 2, 20 lb, coin: $4.00</li>
+      <li>Washers 3 and 4, 20 lb, coin: $3.75</li>
+      <li>Washers 5 to 8, 20 lb, card: cold $4.25, warm $4.50, hot $4.75</li>
+      <li>Washers 9 to 11, 30 lb, card: cold $5.50, warm $5.75, hot $6.00</li>
+      <li>Washers 12 to 18, 40 lb, card: cold $6.75, warm $7.00, hot $7.25</li>
+      <li>Washer 19, 60 lb, card: $8.75</li>
+      <li>Washers 20 and 21, 45 lb, card: cold $6.75, warm $7.00, hot $7.25</li>
+      <li>Dryers 1 to 16, 30 lb: $0.25 for 4 min, up to $2.50 for 40 min</li>
     </ul>
-    <details class="floor-list">
-      <summary>Machine list</summary>
-      <div class="floor-groups" id="floorList"></div>
-    </details>
   </section>
   <section class="open-block reveal">
     <h2>How it works</h2>
@@ -155,63 +255,11 @@
   <p class="machine-pop-price"></p>
   <span class="machine-pop-arrow" aria-hidden="true"></span>
 </div>
+<script>window.__floorLiveHold = true;</script>
 <script src="data/machines.js"></script>
+<script src="data/machine-photos.js"></script>
 <script src="floorplan.js"></script>
 <script src="assets/site.js"></script>
-<script>
-(function () {
-  var canvas = document.getElementById("planBubbles");
-  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!canvas || !canvas.getContext || reduce) return;
-  var ctx = canvas.getContext("2d");
-  var bubbles = [];
-  var dpr = 1;
-  var W = 0;
-  var H = 0;
-  function resize() {
-    var rect = canvas.parentElement.getBoundingClientRect();
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = rect.width;
-    H = rect.height;
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
-  }
-  function make(fromBottom) {
-    var r = Math.random() * 8 + 2;
-    return {
-      x: Math.random() * W,
-      y: fromBottom ? H + r : Math.random() * H,
-      r: r,
-      vy: Math.random() * 0.35 + 0.12,
-      op: Math.random() * 0.18 + 0.05
-    };
-  }
-  resize();
-  var count = 18;
-  var i;
-  for (i = 0; i < count; i++) bubbles.push(make(false));
-  window.addEventListener("resize", resize);
-  function draw() {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    for (i = 0; i < bubbles.length; i++) {
-      var b = bubbles[i];
-      b.y -= b.vy;
-      if (b.y < -b.r * 2) {
-        var next = make(true);
-        b.x = next.x;
-        b.y = next.y;
-        b.r = next.r;
-      }
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(170,220,255," + b.op + ")";
-      ctx.stroke();
-    }
-    window.requestAnimationFrame(draw);
-  }
-  draw();
-})();
-</script>
+<script type="module" src="assets/three/machines-boot.js"></script>
 </body>
 </html>

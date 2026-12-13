@@ -304,7 +304,7 @@ function addCounterTops(scene, material) {
   }).concat(geos);
 }
 
-export function addRoom(scene) {
+export function addRoom(scene, options) {
   const cfg = roomConfig();
   const mats = materialsFor(cfg);
   const owned = [];
@@ -412,12 +412,16 @@ export function addRoom(scene) {
   });
 
   const cx = (cfg.inner.minX + cfg.inner.maxX) / 2;
-  const pools = [
-    addPool(scene, mats.warm, cx, cfg.inner.minZ + 2.1, 1.7, 1.7),
-    addPool(scene, mats.warm, cx - 0.4, (cfg.inner.minZ + cfg.inner.maxZ) / 2, 1.8, 1.8),
-    addPool(scene, mats.warm, cx, cfg.inner.maxZ - 2.4, 1.7, 1.7),
-    addPool(scene, mats.cool, cx + 0.6, cfg.inner.maxZ - 0.55, 3.1, 0.7)
-  ];
+  const poolMode = options && options.pools ? options.pools : "all";
+  const pools = [];
+  if (poolMode !== "none") {
+    pools.push(addPool(scene, mats.warm, cx, cfg.inner.maxZ - 2.4, 1.7, 1.7));
+    pools.push(addPool(scene, mats.cool, cx + 0.6, cfg.inner.maxZ - 0.55, 3.1, 0.7));
+    if (poolMode === "all") {
+      pools.push(addPool(scene, mats.warm, cx, cfg.inner.minZ + 2.1, 1.7, 1.7));
+      pools.push(addPool(scene, mats.warm, cx - 0.4, (cfg.inner.minZ + cfg.inner.maxZ) / 2, 1.8, 1.8));
+    }
+  }
   const tops = addCounterTops(scene, mats.counter);
 
   function update(camera) {

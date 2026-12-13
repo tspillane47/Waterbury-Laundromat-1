@@ -208,18 +208,55 @@ Measured in headless Chrome on this Mac, 13 Dec 2026, with `?mock=1`, `?perf=1`,
 
 Files: `poc-3d-phase5.html`, `assets/three/phase5-boot.js`, `assets/three/phase5.css`, `assets/three/customerState.js`, `assets/three/customerChrome.js`, `assets/three/customerView.js`, `data/machine-photos.js`. `cameraRig.js` gained a `focus` method so the camera can ease to one machine. Phases 2 to 4 do not call it.
 
-## Phase 6 readiness
+## Phase 6. Machines page, fallback, and phone performance
 
-The list already runs with no WebGL, which is the fallback path. `?force2d=1` skips the Three.js download and keeps filters, the list, the sheet, and the text message link. The scene still renders on demand, caps the pixel ratio, and pauses while the tab is hidden. Phase 6 is the phone performance pass and the choice to offer the SVG plan when a real phone cannot hold frame rate, then wiring this view into the machines page. Do not replace `/machines` until that review. Keep the coin only and "Not running" rules.
+Done on this branch. The live page is `/machines` (`machines.html`). It keeps the existing headline, intro, How it works, Machine guide, Good to know, nav, and footer. The old floor plan block is the flat view inside the same page. `machines-classic.html` is a copy of the page from before this phase, with `noindex`, and it is disallowed in `robots.txt`. It is not in the nav and not in `sitemap.xml`. Open it when you want the previous page back without a deploy rollback.
 
-## Phase 6. Performance and fallback
+The 3D view has the phase 5 summary, filters, Map and List toggle, and details panel. Status comes from the same `statusClient.js` used by the study pages. That client also feeds the flat plan through `window.__applyFloorStatus`, so the SVG does not poll on its own while this page is open. `machines-classic.html` does not set that hold, so the classic page still polls `/api/status` itself. `floorplan.js` is unchanged aside from that optional hold.
 
-Acceptance:
+Three.js loads only on this page, and only after the window `load` event plus an idle callback, and only when the page is actually starting 3D. The import is `customerView.js`, which pulls `assets/vendor/three.min.js`. `?force2d=1` and a failed capability check never request that file. Other pages do not link the boot script.
 
-- On demand rendering, pixel ratio cap, hidden tab pause, and dispose stay in place on the full scene.
-- A mid range phone class budget: at least 30 fps with the full room, or the page offers the SVG plan instead of dropping frames.
-- `?force2d=1`, no WebGL2, and a failed shader compile show the fallback and do not keep a broken canvas on screen.
-- Optional pre rendered wide shot only if the full scene misses the phone budget. It would be a fixed camera with HTML status labels. It would not replace selection of a single pocket.
+### Quality tiers
+
+`assets/three/gate.js` picks one tier. It does not treat a missing `deviceMemory` as weak, because Safari does not expose it.
+
+| Tier | When | Pixel ratio cap | Extras |
+| --- | --- | --- | --- |
+| high | WebGL2, memory missing or above 4 GB, more than 2 cores | 2 | Antialiasing, all glow pools, room environment |
+| medium | Memory is 3 or 4 GB, or WebGL1 only | 1.5 | No antialiasing, two glow pools, room environment |
+| low | Memory is 2 GB or less, or 2 cores or fewer | 1.5 | No antialiasing, no glow pools, no room environment |
+
+Estimates from that logic, not from a device in hand:
+
+- A modern iPhone (no `deviceMemory`, 4 or 6 cores, WebGL2) gets **high**.
+- A mid range Android that reports 4 GB gets **medium**, even with many cores.
+- An older phone that reports 2 GB or 2 cores gets **low**.
+
+The flat plan is used instead of a 3D tier when there is no WebGL, the renderer name looks like software (SwiftShader, llvmpipe, softpipe, basic render), Save-Data is on, `prefers-reduced-data` is reduce, memory is under 2 GB, or there is only one CPU core. `?webgl=0` is the test override for "no WebGL". After the first render, a 1 second frame probe switches to the flat plan if the result is under 24 fps. `?force3d=1` skips that probe and the capability failures, and still falls back if creating the scene throws. `?force2d=1` wins over `?force3d=1`. `?perf=1` still draws the frame counter.
+
+### Fallback rules
+
+The flat plan is on screen immediately, in a box with a reserved height (`70vh` on a phone, at least 640px on a wide screen). The 3D canvas fades in over it. If the 3D view is still loading after 1 second, the page says "Loading the 3D room". There is no empty navy box.
+
+Buttons labeled "3D view" and "Flat view" stay in a sticky bar with Top view, Reset, Map, and List. The choice is stored as `wl-machines-view` in `localStorage`, inside try/catch. Query flags override the saved choice and do not overwrite it.
+
+A vertical finger drag on the top-down map scrolls the page (`touch-action: pan-y`). After a machine is focused, the view takes touch so you can look around, and the bar says "Top view and Flat view leave look-around." Top view returns the map to pan-y. Rendering pauses when the tab is hidden or the viewer is off screen. Switching to Flat view disposes the renderer, materials, textures, and the geometries created for that scene. The shared unit geometries stay so the next 3D start can reuse them. Leaving the page disposes those too.
+
+If the WebGL context is lost, the page shows "The 3D view stopped. Showing the flat plan." and does not reload. The 3D view button can try again. A thrown scene does the same with "The 3D view did not start."
+
+The page still has the headline, the intro, a noscript line, and a plain list of machine types and prices in the HTML. The canvas has an accessible name and a text summary. Status words stay in the HTML.
+
+### Go-live checklist
+
+Do not merge `three-d-twin` until this list is accepted.
+
+- Read `machines.html` on a phone in the store, on Wi-Fi and on a cellular connection. Confirm the 3D view or the flat plan appears, and that the page still scrolls.
+- Confirm `/api/status` on the production domain, with no `?mock=1`. Idle card machines say "Not running". Coin machines stay gray.
+- Compare `/machines-classic` with `/machines`. The classic page is the rollback. It stays out of the nav and the sitemap.
+- Decide whether dryer rows should be trusted (`DRYER_STATUS_TRUSTED` in `statusClient.js`). The default is still on.
+- The 3D room shifts machines 30 diagram units toward the front. The flat plan still uses `data/machines.js` as drawn, so the two views do not line up exactly. Do not edit that data file just to match, unless someone measures the room.
+- Keep `assets/vendor/three.min.js` in the repo. There is no Vercel build step.
+- After merge, request indexing for `/machines` only. Leave `machines-classic` disallowed.
 
 ## Phase 7. Optional extras
 

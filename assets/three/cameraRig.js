@@ -97,6 +97,10 @@ export function createCameraRig(camera, dom, options) {
       controls.target.copy(target);
       controls.update();
     }
+    if (options.pageScroll) {
+      dom.style.touchAction = next === "orbit" ? "none" : "pan-y";
+      if (options.onGrab) options.onGrab(next === "orbit");
+    }
   }
 
   function goTop() {
@@ -171,7 +175,7 @@ export function createCameraRig(camera, dom, options) {
     const dx = event.clientX - pointer.x;
     const dy = event.clientY - pointer.y;
     pointer.moved = Math.max(pointer.moved, dx * dx + dy * dy);
-    if (mode === "top" && !tween && dy * dy > 24 * 24 && Math.abs(dy) > Math.abs(dx)) beginTilt();
+    if (!options.pageScroll && mode === "top" && !tween && dy * dy > 24 * 24 && Math.abs(dy) > Math.abs(dx)) beginTilt();
   }
 
   function onPointerUp(event) {
@@ -246,6 +250,7 @@ export function createCameraRig(camera, dom, options) {
   controls.addEventListener("change", () => options.onChange());
 
   resize(camera.aspect || 1);
+  if (options.pageScroll) dom.style.touchAction = "pan-y";
 
   return {
     update,

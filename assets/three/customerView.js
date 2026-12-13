@@ -18,7 +18,7 @@ import { addStackedDryers } from "./models/stackDryer.js";
 import { addSingleDryers } from "./models/singleDryer.js";
 import { addFixtures } from "./models/fixtures.js";
 import { addNumbers } from "./models/numberLabels.js";
-import { disposeGeos, unitCircle } from "./models/geos.js";
+import { disposeGeos, unitBox, unitCircle, unitTorus, gasketTorus, unitPlane, buttonGeo } from "./models/geos.js";
 import { createInstances, setInstance, flush } from "./models/instanceUtil.js";
 import { addRoom } from "./room.js";
 import { shiftMachines, shiftBlockFixtures } from "./layoutShift.js";
@@ -38,12 +38,13 @@ export function start(cap, loadMs, options) {
     return item.kind !== "windows" && item.kind !== "door" && item.kind !== "label";
   }));
   const grouped = groupMachines(machines);
+  const quality = cap.quality || (cap.weak ? "medium" : "high");
   const renderer = new WebGLRenderer({
-    antialias: !cap.weak,
+    antialias: quality === "high",
     alpha: false,
-    powerPreference: "high-performance"
+    powerPreference: quality === "low" ? "low-power" : "high-performance"
   });
-  const ratioCap = cap.saveData ? 1 : (cap.weak ? 1.5 : 2);
+  const ratioCap = cap.saveData ? 1 : (quality === "high" ? 2 : 1.5);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratioCap));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -56,15 +57,20 @@ export function start(cap, loadMs, options) {
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(38, 1, 0.08, 80);
-  const materials = createStoreMaterials(renderer, scene);
+  const materials = createStoreMaterials(renderer, scene, { env: quality !== "low" });
   const hemi = new HemisphereLight(0xc5d4e4, 0x3a342c, 0.32);
   const warm = new DirectionalLight(0xffe2b0, 0.72);
   warm.position.set(5, 8, 4);
   const cool = new DirectionalLight(0xb7d4ee, 0.38);
   cool.position.set(5, 3, 16);
-  scene.add(hemi, warm, cool, new AmbientLight(0xfff2e2, 0.1));
+  scene.add(hemi, new AmbientLight(0xfff2e2, quality === "low" ? 0.22 : 0.1));
+  if (quality === "low") warm.intensity = 0.4;
+  scene.add(warm);
+  if (quality !== "low") scene.add(cool);
 
-  const room = addRoom(scene);
+  const room = addRoom(scene, {
+    pools: quality === "high" ? "all" : (quality === "medium" ? "few" : "none")
+  });
   const washers = addFrontLoaders(scene, grouped.washers, materials);
   const stacks = addStackedDryers(scene, grouped.pairs, materials);
   const singles = addSingleDryers(scene, grouped.singles, materials);
@@ -86,20 +92,33 @@ export function start(cap, loadMs, options) {
 
   let raf = 0;
   let dirty = true;
+  let dead = false;
+  let onScreen = true;
   let frames = 0;
   let fpsStamp = performance.now();
   let lastFrame = 0;
   let lastStep = performance.now();
   let fps = 0;
   const perf = cap.perf ? perfBox() : null;
+  const probeMs = options.probe ? 1000 : 0;
+  let probeStart = 0;
+  let probeFrames = 0;
+  let probeWarm = 0;
+  let probeSent = false;
+  let probeStamp = 0;
+
+  function canDraw() {
+    return !dead && !document.hidden && onScreen;
+  }
 
   function queue() {
     dirty = true;
-    if (!document.hidden && !raf) raf = requestAnimationFrame(loop);
+    requestFrame();
   }
 
   function requestFrame() {
-    if (!document.hidden && !raf) raf = requestAnimationFrame(loop);
+    if (!canDraw() || raf) return;
+    raf = requestAnimationFrame(loop);
   }
 
   function flushAll() {
@@ -223,15 +242,35 @@ export function start(cap, loadMs, options) {
 
   function loop(now) {
     raf = 0;
+    if (!canDraw()) return;
+    let probing = false;
+    if (probeMs > 0 && !probeSent) {
+      if (probeStamp && now - probeStamp > 120) {
+        probeWarm = 0;
+        probeStart = 0;
+        probeFrames = 0;
+      }
+      probeStamp = now;
+      probing = true;
+      if (probeWarm < 20) probeWarm += 1;
+      else if (!probeStart) probeStart = now;
+      else probeFrames += 1;
+    }
     const moving = rig.update();
     const filling = stepFills(now);
-    if (moving || dirty || filling) {
+    if (probing || moving || dirty || filling) {
       room.update(camera);
       renderer.render(scene, camera);
       dirty = false;
       sample(now);
     }
-    if (moving || filling) requestFrame();
+    if (probing || moving || filling) requestFrame();
+    if (probeStart && !probeSent && now - probeStart >= probeMs) {
+      probeSent = true;
+      probing = false;
+      const measured = Math.round(probeFrames * 1000 / Math.max(1, now - probeStart));
+      if (!dead && options.onProbe) options.onProbe(measured);
+    }
   }
 
   function sample(now) {
@@ -269,7 +308,12 @@ export function start(cap, loadMs, options) {
   const rig = createCameraRig(camera, renderer.domElement, {
     bounds: room.config.bounds,
     reduced: cap.reduced,
+    pageScroll: !!options.pageScroll,
     onChange: queue,
+    onGrab(grabbed) {
+      stage.classList.toggle("is-orbit", grabbed);
+      if (options.onGrab) options.onGrab(grabbed);
+    },
     onTap(x, y) {
       const id = pickAt(x, y);
       if (!id) return;
@@ -282,29 +326,95 @@ export function start(cap, loadMs, options) {
     }
   });
 
+  const cameraButtons = [];
   document.querySelectorAll("[data-camera]").forEach((button) => {
-    button.addEventListener("click", () => {
+    const onClick = () => {
+      if (dead) return;
       const name = button.getAttribute("data-camera");
       if (name === "top") rig.topView();
       if (name === "reset") rig.reset();
-    });
+    };
+    button.addEventListener("click", onClick);
+    cameraButtons.push([button, onClick]);
   });
 
-  window.addEventListener("resize", resize);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
+  function onVis() {
+    if (!canDraw()) {
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
-    } else queue();
-  });
-  window.addEventListener("pagehide", () => {
+      return;
+    }
+    queue();
+  }
+
+  const observer = new IntersectionObserver((entries) => {
+    onScreen = entries.some((entry) => entry.isIntersecting);
+    onVis();
+  }, { threshold: 0.05 });
+  observer.observe(stage);
+
+  function onLost(event) {
+    event.preventDefault();
+    if (dead) return;
+    if (options.onContextLost) options.onContextLost();
+    else dispose(false);
+  }
+
+  renderer.domElement.addEventListener("webglcontextlost", onLost, false);
+
+  function dispose(releaseShared) {
+    if (dead) return;
+    dead = true;
     if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    observer.disconnect();
+    window.removeEventListener("resize", resize);
+    document.removeEventListener("visibilitychange", onVis);
+    window.removeEventListener("pagehide", onPageHide);
+    cameraButtons.forEach(([button, onClick]) => button.removeEventListener("click", onClick));
+    renderer.domElement.removeEventListener("webglcontextlost", onLost);
     rig.dispose();
+    releaseScene();
     materials.dispose();
     room.dispose();
-    disposeGeos();
-    renderer.dispose();
-  });
+    if (releaseShared) disposeGeos();
+    try {
+      renderer.dispose();
+      if (renderer.forceContextLoss) renderer.forceContextLoss();
+    } catch (err) {
+      console.error(err);
+    }
+    if (renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement);
+    if (perf && perf.parentNode) perf.parentNode.removeChild(perf);
+    stage.classList.remove("is-ready", "is-orbit");
+  }
+
+  function releaseScene() {
+    const shared = new Set([unitBox, unitCircle, unitTorus, gasketTorus, unitPlane, buttonGeo]);
+    const store = new Set();
+    Object.keys(materials).forEach((key) => {
+      const value = materials[key];
+      if (value && value.isMaterial) store.add(value);
+    });
+    scene.traverse((obj) => {
+      if (obj.geometry && !shared.has(obj.geometry)) obj.geometry.dispose();
+      if (!obj.material) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      mats.forEach((mat) => {
+        if (!mat || store.has(mat)) return;
+        if (mat.map) mat.map.dispose();
+        mat.dispose();
+      });
+    });
+  }
+
+  function onPageHide() {
+    dispose(true);
+  }
+
+  window.addEventListener("resize", resize);
+  document.addEventListener("visibilitychange", onVis);
+  window.addEventListener("pagehide", onPageHide);
 
   resize();
   queue();
@@ -318,8 +428,12 @@ export function start(cap, loadMs, options) {
     focus,
     clear,
     resize,
+    dispose() {
+      dispose(false);
+    },
     pose: () => rig.pose(),
     stats() {
+      if (dead) return null;
       renderer.render(scene, camera);
       return {
         loadMs: Math.round(loadMs),
@@ -329,6 +443,7 @@ export function start(cap, loadMs, options) {
         fixtures: fixtureMeshes.length,
         objects: scene.children.length,
         pixelRatio: renderer.getPixelRatio(),
+        quality,
         fps
       };
     }

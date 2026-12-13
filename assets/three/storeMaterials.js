@@ -34,7 +34,7 @@ function brushMap() {
   return map;
 }
 
-export function createStoreMaterials(renderer, scene) {
+export function createStoreMaterials(renderer, scene, options) {
   const brush = brushMap();
   const enamel = new MeshStandardMaterial({
     color: 0xf3f5f6,
@@ -130,19 +130,22 @@ export function createStoreMaterials(renderer, scene) {
     color: 0xc5d0dc
   });
 
-  let env = null;
-  try {
-    const pmrem = new PMREMGenerator(renderer);
-    const target = pmrem.fromScene(new RoomEnvironment(), 0.04);
-    scene.environment = target.texture;
-    env = {
-      dispose() {
-        target.texture.dispose();
-        pmrem.dispose();
-      }
-    };
-  } catch (err) {
-    env = { dispose() {} };
+  let env = { dispose() {} };
+  const useEnv = !options || options.env !== false;
+  if (useEnv) {
+    try {
+      const pmrem = new PMREMGenerator(renderer);
+      const target = pmrem.fromScene(new RoomEnvironment(), 0.04);
+      scene.environment = target.texture;
+      env = {
+        dispose() {
+          target.texture.dispose();
+          pmrem.dispose();
+        }
+      };
+    } catch (err) {
+      env = { dispose() {} };
+    }
   }
 
   const list = [enamel, steel, chrome, rubber, glass, panel, liquid, status, floor, fixture, wood, chair, chairDark, shadow, number, label];
