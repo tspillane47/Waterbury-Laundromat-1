@@ -59,7 +59,7 @@ export function addFrontLoaders(scene, machines, materials) {
       y: cabinetHeight(machine) + 0.008
     };
   }));
-  if (frames.mesh) meshes.push(frames.mesh, frames.tint, frames.line);
+  if (frames.mesh) meshes.push(frames.mesh, frames.tint, frames.line, frames.shell);
 
   const bodyMesh = { steel: bodySteel, white: bodyWhite };
   const handles = machines.map((machine, index) => {

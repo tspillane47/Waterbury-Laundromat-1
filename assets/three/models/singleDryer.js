@@ -49,7 +49,7 @@ export function addSingleDryers(scene, machines, materials) {
       y: cabinetHeight(machine) + 0.008
     };
   }));
-  if (frames.mesh) meshes.push(frames.mesh, frames.tint, frames.line);
+  if (frames.mesh) meshes.push(frames.mesh, frames.tint, frames.line, frames.shell);
 
   const handles = machines.map((machine, index) => {
     const box = footprint(machine);

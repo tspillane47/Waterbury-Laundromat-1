@@ -61,18 +61,20 @@ export function addStackedDryers(scene, pairs, materials) {
       x1: box.x1 - pad,
       z0: box.z0 + pad,
       z1: mid - 0.02,
-      y: HEIGHT + 0.008
+      y: HEIGHT + 0.008,
+      body: { x0: box.x0, x1: box.x1, z0: box.z0, z1: box.z1, y0: HEIGHT * 0.5, y1: HEIGHT }
     });
     frameUnits.push({
       x0: box.x0 + pad,
       x1: box.x1 - pad,
       z0: mid + 0.02,
       z1: box.z1 - pad,
-      y: HEIGHT + 0.008
+      y: HEIGHT + 0.008,
+      body: { x0: box.x0, x1: box.x1, z0: box.z0, z1: box.z1, y0: 0, y1: HEIGHT * 0.5 }
     });
   });
   const frames = addTopFrames(scene, materials.status, frameUnits);
-  if (frames.mesh) meshes.push(frames.mesh, frames.tint, frames.line);
+  if (frames.mesh) meshes.push(frames.mesh, frames.tint, frames.line, frames.shell);
 
   const handles = [];
   pairs.forEach((pair, index) => {

@@ -41,6 +41,11 @@ export function addTopFrames(scene, material, units) {
 
   const tintMat = new MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false });
   const lineMat = new MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false });
+  // Soft neon shell around the whole machine, so a running machine reads from any
+  // angle. Its level drops like an hourglass.
+  const shellMat = new MeshBasicMaterial({ transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false });
+  const shell = createInstances(unitBox, shellMat, units.length);
+  shell.renderOrder = 1;
   const tint = createInstances(unitBox, tintMat, units.length);
   const line = createInstances(unitBox, lineMat, units.length);
   tint.renderOrder = 1;
@@ -48,6 +53,8 @@ export function addTopFrames(scene, material, units) {
   units.forEach((unit, index) => {
     setInstance(tint, index, pos.set(0, 0, 0), identity, none);
     setInstance(line, index, pos.set(0, 0, 0), identity, none);
+    setInstance(shell, index, pos.set(0, 0, 0), identity, none);
+    paintInstance(shell, index, 0xffffff);
     paintInstance(tint, index, 0xffffff);
     paintInstance(line, index, 0xffffff);
   });
@@ -55,7 +62,8 @@ export function addTopFrames(scene, material, units) {
   flush(mesh);
   flush(tint);
   flush(line);
-  scene.add(mesh, tint, line);
+  flush(shell);
+  scene.add(mesh, tint, line, shell);
 
   function writeTint(index, view) {
     const unit = units[index];
@@ -65,6 +73,7 @@ export function addTopFrames(scene, material, units) {
     if (fill <= 0) {
       setInstance(tint, index, pos.set(0, 0, 0), identity, none);
       setInstance(line, index, pos.set(0, 0, 0), identity, none);
+      setInstance(shell, index, pos.set(0, 0, 0), identity, none);
       return;
     }
     const neon = NEON[view.kind] || view.color;
@@ -76,12 +85,24 @@ export function addTopFrames(scene, material, units) {
     setInstance(line, index, pos.set(midX, unit.y + 0.006, unit.z1 - length), identity, scale.set(spanX, 0.004, 0.022));
     paintInstance(tint, index, hex);
     paintInstance(line, index, hex);
+    const body = unit.body || { x0: unit.x0 - 0.03, x1: unit.x1 + 0.03, z0: unit.z0 - 0.03, z1: unit.z1 + 0.03, y0: 0, y1: unit.y - 0.008 };
+    const level = body.y0 + fill * (body.y1 - body.y0) + 0.003;
+    const grow = 0.012;
+    setInstance(
+      shell,
+      index,
+      pos.set((body.x0 + body.x1) / 2, (body.y0 + level) / 2, (body.z0 + body.z1) / 2),
+      identity,
+      scale.set(body.x1 - body.x0 + grow, level - body.y0, body.z1 - body.z0 + grow)
+    );
+    paintInstance(shell, index, hex);
   }
 
   return {
     mesh,
     tint,
     line,
+    shell,
     paint(index, hex, view, selected) {
       const offline = view && view.kind === "offline";
       const visible = offline || !!selected;
@@ -97,6 +118,7 @@ export function addTopFrames(scene, material, units) {
       flush(mesh);
       flush(tint);
       flush(line);
+      flush(shell);
     }
   };
 }

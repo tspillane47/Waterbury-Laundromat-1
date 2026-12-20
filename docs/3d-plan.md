@@ -311,3 +311,4 @@ Soft light pools on the floor where ceiling strips would be, and gentle shade al
 - Idle, coin only and unknown machines have no border. Offline machines keep a red border. The selected machine gets a pale border.
 - A running machine gets a translucent neon tint over its top (blue, amber for 10 minutes or less) that drains toward the back edge with a bright level line. Same fill estimate as the door fill. Code is in `models/topFrames.js`.
 - The popover closes by itself after 4 seconds. Hover or touch on it holds it open, and it closes 2 seconds after the pointer leaves (`POP_MS` in customerView.js).
+- A running machine also gets a soft neon shell around its whole body (30% opacity). Its height drops with the same fill, so the machine reads as running from any angle (`shell` in `models/topFrames.js`).
