@@ -86,7 +86,9 @@ export function start(cap, loadMs, options) {
   const stacks = addStackedDryers(scene, grouped.pairs, materials);
   const singles = addSingleDryers(scene, grouped.singles, materials);
   const fixtureMeshes = addFixtures(scene, fixtures, materials, { detailed: true });
-  addStoreDetails(scene, { room, machines, fixtures, quality, onAsset: () => queue() });
+  const details = addStoreDetails(scene, { room, machines, fixtures, quality, onAsset: () => queue() });
+  // Fans and the little AC lights move, so they ride the same animation clock.
+  if (details && details.tick) fxSets.push({ tick: details.tick, running: () => 1 });
   addDryerShadows(scene, grouped.pairs, materials);
   [washers, stacks, singles].forEach((set) => {
     if (set.tick && set.running) fxSets.push(set);

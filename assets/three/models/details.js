@@ -322,32 +322,62 @@ function addBackWall(scene, walls, cfg, materials, fixtures, tex) {
   box(group, materials.black, doorX, 0.57, zWall + 0.055, 0.62, 1.12, 0.03);
 }
 
-function addFan(walls, cfg, materials, xUnits) {
+// Oscillating fan on a wall bracket: the blades spin and the head swings side to side.
+function addFan(walls, cfg, materials, xUnits, phase) {
   const group = walls.back;
   const x = xUnits * SCALE;
   const z = cfg.inner.minZ;
   const post = new Mesh(new BoxGeometry(0.07, 0.42, 0.04), materials.black);
   post.position.set(x, 1.15 + 0.21, z + 0.03);
   group.add(post);
-  const fan = new Group();
-  fan.position.set(x, 1.62, z + 0.34);
-  fan.rotation.x = 0.16;
+  const pivot = new Group();
+  pivot.position.set(x, 1.62, z + 0.1);
+  group.add(pivot);
+  const collar = new Mesh(new CylinderGeometry(0.035, 0.035, 0.07, 10), materials.black);
+  pivot.add(collar);
+  const arm = new Mesh(new BoxGeometry(0.04, 0.04, 0.2), materials.black);
+  arm.position.z = 0.1;
+  pivot.add(arm);
+  const head = new Group();
+  head.position.z = 0.28;
+  head.rotation.x = 0.16;
+  pivot.add(head);
   const motor = new Mesh(new BoxGeometry(0.13, 0.13, 0.2), materials.black);
-  fan.add(motor);
+  head.add(motor);
   const hub = new Mesh(new SphereGeometry(0.05, 10, 8), materials.black);
   hub.position.z = 0.12;
-  fan.add(hub);
+  head.add(hub);
   const ring = new Mesh(new TorusGeometry(0.24, 0.012, 6, 28), materials.black);
-  ring.position.z = 0.16;
-  fan.add(ring);
+  ring.position.z = 0.17;
+  head.add(ring);
+  const guardA = new Mesh(new BoxGeometry(0.48, 0.008, 0.008), materials.black);
+  guardA.position.z = 0.18;
+  head.add(guardA);
+  const guardB = new Mesh(new BoxGeometry(0.008, 0.48, 0.008), materials.black);
+  guardB.position.z = 0.18;
+  head.add(guardB);
+  const blades = new Group();
+  blades.position.z = 0.14;
+  head.add(blades);
+  [0, 1, 2].forEach((i) => {
+    const arm = new Group();
+    arm.rotation.z = (i * Math.PI * 2) / 3;
+    const blade = new Mesh(new BoxGeometry(0.085, 0.2, 0.006), materials.bladeGrey);
+    blade.position.y = 0.13;
+    blade.rotation.y = 0.35;
+    arm.add(blade);
+    blades.add(arm);
+  });
   const disc = new Mesh(new CylinderGeometry(0.235, 0.235, 0.008, 24), materials.fanDisc);
   disc.rotation.x = Math.PI / 2;
-  disc.position.z = 0.16;
-  fan.add(disc);
-  group.add(fan);
-  const arm = new Mesh(new BoxGeometry(0.04, 0.04, 0.34), materials.black);
-  arm.position.set(x, 1.62, z + 0.19);
-  group.add(arm);
+  disc.position.z = 0.14;
+  head.add(disc);
+  return {
+    tick(t) {
+      pivot.rotation.y = Math.sin(t * 0.55 + phase) * 0.7;
+      blades.rotation.z = -t * 13 + phase;
+    }
+  };
 }
 
 function addTv(walls, cfg, materials, tex, yUnits) {
@@ -619,7 +649,7 @@ function addOverheadLight(scene, cfg, quality) {
 
 // Where the loose props go, in diagram units. The tables sit at the right ends of
 // the two washer islands, long side facing the dryers.
-function propLayout(machines, fixtures) {
+function propLayout(machines, fixtures, cfg) {
   const islandEnd = (row) => {
     const list = machines.filter((m) => m.row === row);
     if (!list.length) return null;
@@ -641,14 +671,9 @@ function propLayout(machines, fixtures) {
     acBack: top - 120,
     lostZ: top - 140,
     broomZ: top - 54,
-    standZ: bottom + 42,
+    standZ: bottom + 34,
     tables,
-    carts: [
-      [712, 1082, 0.02, true],
-      [792, 1084, -0.03, false],
-      [262, 790, Math.PI / 2 + 0.12, false],
-      [252, 414, Math.PI / 2 - 0.18, true]
-    ]
+    smallCart: [cfg.inner.minX / SCALE + 24, bottom + 76]
   };
 }
 
@@ -677,6 +702,7 @@ export function addStoreDetails(scene, options) {
     leaf: std(0x3f8a3c, 0.75, 0, 0.1),
     led: new MeshBasicMaterial({ color: 0x6fdcff, toneMapped: false }),
     acrylic: new MeshBasicMaterial({ color: 0xcfe6f4, transparent: true, opacity: 0.12, depthWrite: false, side: DoubleSide }),
+    bladeGrey: std(0x3b4047, 0.5, 0.2, 0.2),
     fanDisc: new MeshBasicMaterial({ color: 0x59606a, transparent: true, opacity: 0.28, depthWrite: false })
   };
   const glassText = (map) => new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, side: DoubleSide, opacity: 0.92 });
@@ -779,13 +805,18 @@ export function addStoreDetails(scene, options) {
 
   addOverheadLight(scene, cfg, options.quality);
   addBackWall(scene, walls, cfg, materials, fixtures, tex);
-  addFan(walls, cfg, materials, 108);
-  addFan(walls, cfg, materials, 770);
+  const fans = [addFan(walls, cfg, materials, 108, 0), addFan(walls, cfg, materials, 770, 2.1)];
   addTv(walls, cfg, materials, tex, 1032);
   addWindowPlant(walls, cfg, materials, 872);
   addFrontArt(walls, cfg, materials, tex);
   addWallLogo(walls, cfg, fixtures, tex);
-  const props = addProps(scene, { room: options.room, layout: propLayout(machines, fixtures) });
+  const props = addProps(scene, { room: options.room, layout: propLayout(machines, fixtures, cfg) });
 
-  return { meshes: made.concat(props) };
+  return {
+    meshes: made.concat(props.meshes),
+    tick(t) {
+      fans.forEach((fan) => fan.tick(t));
+      props.tick(t);
+    }
+  };
 }

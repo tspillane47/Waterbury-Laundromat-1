@@ -2,6 +2,7 @@ import {
   Group,
   Mesh,
   MeshStandardMaterial,
+  MeshBasicMaterial,
   BoxGeometry,
   CylinderGeometry,
   SphereGeometry,
@@ -21,7 +22,7 @@ import { createInstances, flush } from "./instanceUtil.js";
 // Loose props read off the owner's photos: two wall air conditioners and a camera,
 // the lost and found corner (tote, blue crate, sign, broom), the red magazine
 // stand, two off-white folding tables at the island ends, and rolling garment
-// carts with a hanging pole. Positions are diagram units like the rest of the plan.
+// small laundry cart. Positions are diagram units like the rest of the plan.
 
 const q = new Quaternion();
 const qa = new Quaternion();
@@ -32,9 +33,10 @@ const sv = new Vector3();
 const local = new Matrix4();
 const AXIS_Y = new Vector3(0, 1, 0);
 
-function rootAt(x, z, yaw) {
+function rootAt(x, z, yaw, scale) {
   const m = new Matrix4();
-  m.compose(vec.set(x, 0, z), q.setFromAxisAngle(AXIS_Y, yaw || 0), one);
+  const k = scale || 1;
+  m.compose(vec.set(x, 0, z), q.setFromAxisAngle(AXIS_Y, yaw || 0), sv.set(k, k, k));
   return m;
 }
 
@@ -96,6 +98,18 @@ function makeMaterials() {
     tableLeg: std(0x8d969c, 0.4, 0.7, 0.4),
     tableEdge: std(0xd8d2c2, 0.6, 0.02, 0.1),
     wheel: std(0x1b1d20, 0.8, 0, 0.05),
+    ledRed: new MeshBasicMaterial({ color: 0xff2a18, toneMapped: false }),
+    ledHalo: new MeshBasicMaterial({
+      map: canvasMap(64, 64, (ctx, w, h) => {
+        const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+        g.addColorStop(0, "rgba(255,60,40,1)");
+        g.addColorStop(0.35, "rgba(255,40,30,0.45)");
+        g.addColorStop(1, "rgba(255,30,20,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      }),
+      transparent: true, depthWrite: false, toneMapped: false, blending: 2
+    }),
     cloth: [0x3d83d8, 0xf4f1e8, 0xd9544a, 0xe3c58b, 0x5aa56a, 0x24385f, 0xb985c9, 0x8fc6e8].map((c) => std(c, 0.9, 0, 0.05)),
     magazine: [0xe9e2cf, 0xd9544a, 0x3d83d8, 0xf2c14e, 0x5aa56a, 0xf4f1e8].map((c) => std(c, 0.85, 0, 0.05))
   };
@@ -116,8 +130,9 @@ function textPlate(width, height, bg, fg, text, font) {
   });
 }
 
-// A wall air conditioner. Faces +x when placed on the left wall.
-function addAirConditioner(parent, materials, x, y, z, w, h, depth, slats) {
+// A wall air conditioner set flush into the wall: a thin trim plate and a body that
+// stands only a few centimeters proud. Faces +x when placed on the left wall.
+function addAirConditioner(parent, materials, lights, x, y, z, w, h, slats) {
   const group = new Group();
   group.position.set(x, y, z);
   const part = (material, lx, ly, lz, bw, bh, bd) => {
@@ -126,25 +141,33 @@ function addAirConditioner(parent, materials, x, y, z, w, h, depth, slats) {
     group.add(mesh);
     return mesh;
   };
-  // Local x is out of the wall, z runs along it.
-  part(materials.acFrame, 0.012, 0, 0, w + 0.14, h + 0.12, 0.03);
-  part(materials.acBody, depth / 2 + 0.02, 0, 0, w, h, depth);
-  part(materials.acBody, depth + 0.03, 0, 0, w * 0.96, h * 0.96, 0.03);
+  part(materials.acFrame, 0.006, 0, 0, w + 0.1, h + 0.08, 0.012);
+  part(materials.acBody, 0.021, 0, 0, w, h, 0.018);
   for (let i = 0; i < slats; i++) {
-    part(materials.acDark, depth + 0.052, h * 0.34 - i * (h * 0.52 / slats), -w * 0.12, w * 0.58, 0.012, 0.012);
+    part(materials.acDark, 0.031, h * 0.3 - i * (h * 0.5 / slats), -w * 0.1, w * 0.6, 0.012, 0.004);
   }
-  part(materials.acDark, depth + 0.052, 0, w * 0.34, 0.1, h * 0.62, 0.012);
-  part(materials.acFrame, depth + 0.054, -h * 0.34, 0, w * 0.9, 0.05, 0.01);
+  part(materials.acDark, 0.031, 0.02, w * 0.36, 0.08, h * 0.5, 0.004);
+  part(materials.acFrame, 0.031, -h * 0.36, -w * 0.1, w * 0.7, 0.04, 0.004);
+  // Tiny red power light on the control strip, with a soft halo.
+  const led = new Mesh(new SphereGeometry(0.007, 8, 6), materials.ledRed);
+  led.position.set(0.034, -h * 0.28, w * 0.36);
+  group.add(led);
+  const halo = new Mesh(new PlaneGeometry(0.075, 0.075), materials.ledHalo.clone());
+  halo.rotation.y = Math.PI / 2;
+  halo.position.set(0.036, -h * 0.28, w * 0.36);
+  group.add(halo);
+  lights.push(halo.material);
   parent.add(group);
 }
 
 function addAcUnits(walls, cfg, materials, zFront, zBack) {
   const x = cfg.inner.minX;
-  addAirConditioner(walls.left, materials, x, 0.86, zFront * SCALE, 0.7, 0.4, 0.34, 7);
-  addAirConditioner(walls.left, materials, x, 0.84, zBack * SCALE, 0.56, 0.44, 0.26, 6);
+  const lights = [];
+  addAirConditioner(walls.left, materials, lights, x, 0.86, zFront * SCALE, 0.7, 0.4, 7);
+  addAirConditioner(walls.left, materials, lights, x, 0.84, zBack * SCALE, 0.56, 0.44, 6);
   // Power cord from the back unit down to an outlet, and a small dome camera.
   const cord = new Mesh(new BoxGeometry(0.012, 0.4, 0.012), materials.acFrame);
-  cord.position.set(x + 0.012, 0.44, zBack * SCALE + 0.3);
+  cord.position.set(x + 0.008, 0.44, zBack * SCALE + 0.36);
   walls.left.add(cord);
   const dome = new Mesh(new SphereGeometry(0.06, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), materials.acFrame);
   dome.rotation.z = -Math.PI / 2;
@@ -157,6 +180,7 @@ function addAcUnits(walls, cfg, materials, zFront, zBack) {
   const eye = new Mesh(new SphereGeometry(0.02, 8, 6), materials.black);
   eye.position.set(x + 0.075, 1.02, (zFront - 120) * SCALE);
   walls.left.add(eye);
+  return lights;
 }
 
 function addLostAndFound(batches, materials, walls, cfg, zUnits, plate) {
@@ -218,37 +242,39 @@ function addBroom(scene, materials, cfg, zUnits) {
   scene.add(dustpan);
 }
 
+// The stand is 2.5 ft (0.76 m) tall including its header, so the whole model is the
+// original proportions scaled down.
+const STAND_SCALE = 0.52;
+
 function addMagazineStand(batches, materials, scene, cfg, zUnits) {
   const wall = cfg.inner.minX;
   const red = batches.get(materials.red);
   const redDark = batches.get(materials.redDark);
   const z = zUnits * SCALE;
-  const root = rootAt(wall + 0.2, z, 0);
+  const k = STAND_SCALE;
+  const rx = wall + 0.15 * k + 0.03;
+  const root = rootAt(rx, z, 0, k);
   // Local x points out of the wall, z runs along it.
   piece(red, root, -0.15, 0.62, 0, 0.03, 1.24, 0.62);
   piece(red, root, 0, 0.62, -0.31, 0.34, 1.24, 0.03);
   piece(red, root, 0, 0.62, 0.31, 0.34, 1.24, 0.03);
   piece(redDark, root, 0, 0.03, 0, 0.34, 0.06, 0.62);
-  const tiers = [0.2, 0.55, 0.9];
-  tiers.forEach((y, tier) => {
-    piece(red, root, 0.02, y, 0, 0.3, 0.025, 0.6, 0, 0);
-    // Slanted face board that holds the papers up.
+  [0.2, 0.55, 0.9].forEach((y, tier) => {
+    piece(red, root, 0.02, y, 0, 0.3, 0.025, 0.6);
     piece(redDark, root, 0.17, y + 0.03, 0, 0.02, 0.07, 0.6);
     for (let i = 0; i < 6; i++) {
-      const color = materials.magazine[(i + tier * 2) % materials.magazine.length];
-      const list = batches.get(color);
-      const tilt = 0.12 + rand(i + tier * 7) * 0.05;
-      piece(list, root, -0.02, y + 0.14, -0.26 + i * 0.104, 0.012, 0.22, 0.09, 0, 0);
-      if (tilt > 0) piece(list, root, 0.03, y + 0.13, -0.26 + i * 0.104, 0.008, 0.2, 0.085);
+      const list = batches.get(materials.magazine[(i + tier * 2) % materials.magazine.length]);
+      piece(list, root, -0.02, y + 0.14, -0.26 + i * 0.104, 0.012, 0.22, 0.09);
+      piece(list, root, 0.03, y + 0.13, -0.26 + i * 0.104, 0.008, 0.2, 0.085);
     }
   });
   piece(redDark, root, 0, 1.26, 0, 0.36, 0.03, 0.66);
-  const head = new Mesh(new PlaneGeometry(0.6, 0.16), materials.sevenDays);
+  const head = new Mesh(new PlaneGeometry(0.6 * k, 0.16 * k), materials.sevenDays);
   head.rotation.y = Math.PI / 2;
-  head.position.set(wall + 0.2 + 0.184, 1.0 + 0.4, z);
+  head.position.set(rx + 0.184 * k, 1.4 * k, z);
   scene.add(head);
-  const backing = new Mesh(new BoxGeometry(0.02, 0.18, 0.62), materials.black);
-  backing.position.set(wall + 0.2 + 0.172, 1.4, z);
+  const backing = new Mesh(new BoxGeometry(0.02 * k, 0.18 * k, 0.62 * k), materials.black);
+  backing.position.set(rx + 0.172 * k, 1.4 * k, z);
   scene.add(backing);
 }
 
@@ -282,95 +308,54 @@ function addFoldedStack(batches, materials, root, lx, lz, kinds) {
   });
 }
 
-// Rolling garment cart: wire basket, four casters, and a hanging pole with clothes.
-function addCart(batches, materials, scene, xUnits, zUnits, yaw, seed, loaded) {
+// Small rolling laundry cart: blue plastic basket on a steel frame with casters and a
+// push handle. Long side runs along z, handle on the room side.
+function addSmallCart(batches, materials, scene, xUnits, zUnits) {
   const steel = batches.get(materials.steel);
-  const wire = batches.get(materials.wire);
-  const root = rootAt(xUnits * SCALE, zUnits * SCALE, yaw);
-  const L = 0.76;
-  const W = 0.5;
-  // Base frame and floor of the basket.
-  piece(steel, root, 0, 0.13, W / 2 - 0.02, L, 0.025, 0.025);
-  piece(steel, root, 0, 0.13, -W / 2 + 0.02, L, 0.025, 0.025);
-  piece(steel, root, L / 2 - 0.02, 0.13, 0, 0.025, 0.025, W);
-  piece(steel, root, -L / 2 + 0.02, 0.13, 0, 0.025, 0.025, W);
-  piece(wire, root, 0, 0.145, 0, L - 0.05, 0.012, W - 0.05);
-  // Basket rails and a grid of wire sides.
-  [0.3, 0.5].forEach((y) => {
-    piece(steel, root, 0, y, W / 2 - 0.02, L, 0.02, 0.02);
-    piece(steel, root, 0, y, -W / 2 + 0.02, L, 0.02, 0.02);
-    piece(steel, root, L / 2 - 0.02, y, 0, 0.02, 0.02, W);
-    piece(steel, root, -L / 2 + 0.02, y, 0, 0.02, 0.02, W);
-  });
-  for (let i = 0; i < 8; i++) {
-    const lx = -L / 2 + 0.04 + i * ((L - 0.08) / 7);
-    piece(wire, root, lx, 0.32, W / 2 - 0.02, 0.008, 0.36, 0.008);
-    piece(wire, root, lx, 0.32, -W / 2 + 0.02, 0.008, 0.36, 0.008);
-  }
-  for (let i = 0; i < 5; i++) {
-    const lz = -W / 2 + 0.04 + i * ((W - 0.08) / 4);
-    piece(wire, root, L / 2 - 0.02, 0.32, lz, 0.008, 0.36, 0.008);
-    piece(wire, root, -L / 2 + 0.02, 0.32, lz, 0.008, 0.36, 0.008);
-  }
-  // Four uprights to the pole, joined by an end rail at each side.
-  const top = 1.52;
-  [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach((c) => {
-    piece(steel, root, c[0] * (L / 2 - 0.02), (top + 0.13) / 2, c[1] * (W / 2 - 0.02), 0.022, top - 0.13, 0.022);
-  });
+  const blue = batches.get(materials.blueBin);
+  const dark = batches.get(materials.black);
+  const root = rootAt(xUnits * SCALE, zUnits * SCALE, 0);
+  const W = 0.4;
+  const L = 0.5;
+  // Frame and basket floor.
+  piece(steel, root, 0, 0.12, L / 2 - 0.02, W, 0.022, 0.022);
+  piece(steel, root, 0, 0.12, -L / 2 + 0.02, W, 0.022, 0.022);
+  piece(steel, root, W / 2 - 0.02, 0.12, 0, 0.022, 0.022, L);
+  piece(steel, root, -W / 2 + 0.02, 0.12, 0, 0.022, 0.022, L);
+  piece(blue, root, 0, 0.145, 0, W - 0.02, 0.03, L - 0.02);
+  // Basket walls with a rim and two hand holes on the long sides.
+  piece(blue, root, W / 2 - 0.012, 0.31, 0, 0.024, 0.3, L);
+  piece(blue, root, -W / 2 + 0.012, 0.31, 0, 0.024, 0.3, L);
+  piece(blue, root, 0, 0.31, L / 2 - 0.012, W, 0.3, 0.024);
+  piece(blue, root, 0, 0.31, -L / 2 + 0.012, W, 0.3, 0.024);
+  piece(blue, root, W / 2 - 0.012, 0.47, 0, 0.04, 0.025, L + 0.02);
+  piece(blue, root, -W / 2 + 0.012, 0.47, 0, 0.04, 0.025, L + 0.02);
+  piece(blue, root, 0, 0.47, L / 2 - 0.012, W + 0.02, 0.025, 0.04);
+  piece(blue, root, 0, 0.47, -L / 2 + 0.012, W + 0.02, 0.025, 0.04);
   [-1, 1].forEach((side) => {
-    piece(steel, root, side * (L / 2 - 0.02), top, 0, 0.022, 0.022, W);
-    piece(steel, root, side * (L / 2 - 0.02), 0.95, 0, 0.018, 0.018, W);
+    piece(dark, root, side * (W / 2 - 0.0), 0.38, 0, 0.03, 0.04, 0.14);
   });
-  // The hanging pole itself, a little proud of the end rails.
-  piece(steel, root, 0, top + 0.012, 0, L + 0.06, 0.026, 0.026);
-  [-1, 1].forEach((side) => piece(batches.get(materials.black), root, side * (L / 2 + 0.035), top + 0.012, 0, 0.03, 0.04, 0.04));
-  // Push handle at one end.
-  piece(steel, root, -L / 2 - 0.06, 0.92, 0, 0.022, 0.022, W - 0.1);
-  piece(steel, root, -L / 2 - 0.03, 0.8, W / 2 - 0.1, 0.07, 0.022, 0.022);
-  piece(steel, root, -L / 2 - 0.03, 0.8, -W / 2 + 0.1, 0.07, 0.022, 0.022);
-
-  // Laundry in the basket.
-  if (loaded) {
-    for (let i = 0; i < 7; i++) {
-      const list = batches.get(materials.cloth[Math.floor(rand(seed + i) * materials.cloth.length)]);
-      piece(
-        list, root,
-        -L / 2 + 0.1 + rand(seed + i * 3) * (L - 0.2),
-        0.3 + rand(seed + i * 5) * 0.12,
-        (rand(seed + i * 7) - 0.5) * (W - 0.14),
-        0.2 + rand(seed + i) * 0.12, 0.1, 0.2 + rand(seed + i * 11) * 0.1,
-        (rand(seed + i * 13) - 0.5) * 0.5, rand(seed + i * 17) * 3
-      );
-    }
-    // Hung garments, each on a little hanger.
-    const count = 7;
-    for (let i = 0; i < count; i++) {
-      const lx = -L / 2 + 0.1 + i * ((L - 0.2) / (count - 1));
-      const list = batches.get(materials.cloth[Math.floor(rand(seed + i * 19) * materials.cloth.length)]);
-      const drop = 0.4 + rand(seed + i * 23) * 0.16;
-      piece(list, root, lx, top - 0.05 - drop / 2, (rand(seed + i * 29) - 0.5) * 0.05, 0.035, drop, 0.34 + rand(seed + i) * 0.06);
-      piece(steel, root, lx, top - 0.022, 0, 0.008, 0.04, 0.008);
-      piece(steel, root, lx, top - 0.05, 0, 0.008, 0.008, 0.3);
-    }
-  } else {
-    // An empty cart still has a few hangers on the pole.
-    for (let i = 0; i < 3; i++) {
-      const lx = -0.2 + i * 0.12;
-      piece(steel, root, lx, top - 0.022, 0, 0.008, 0.04, 0.008);
-      piece(steel, root, lx, top - 0.05, 0, 0.008, 0.008, 0.3);
-    }
-  }
-
-  // Casters.
+  // Laundry heaped inside.
+  [0, 1, 2, 3, 4].forEach((i) => {
+    const list = batches.get(materials.cloth[(i * 3 + 1) % materials.cloth.length]);
+    piece(list, root, (rand(i + 4) - 0.5) * 0.18, 0.46 + i * 0.012, (rand(i + 9) - 0.5) * 0.24, 0.22, 0.09, 0.2, (rand(i) - 0.5) * 0.4, rand(i + 2) * 3);
+  });
+  // Push handle on the room side, and a casters at the corners.
+  const handleX = W / 2 + 0.03;
+  piece(steel, root, handleX, 0.5, L / 2 - 0.04, 0.02, 0.46, 0.02, 0.0);
+  piece(steel, root, handleX, 0.5, -L / 2 + 0.04, 0.02, 0.46, 0.02, 0.0);
+  piece(steel, root, handleX, 0.73, 0, 0.022, 0.022, L - 0.04);
+  piece(steel, root, W / 2 + 0.005, 0.2, L / 2 - 0.04, 0.05, 0.022, 0.022);
+  piece(steel, root, W / 2 + 0.005, 0.2, -L / 2 + 0.04, 0.05, 0.022, 0.022);
   [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach((c) => {
-    const lx = c[0] * (L / 2 - 0.05);
-    const lz = c[1] * (W / 2 - 0.03);
+    const lx = c[0] * (W / 2 - 0.04);
+    const lz = c[1] * (L / 2 - 0.04);
     const wheel = new Mesh(wheelGeo, materials.wheel);
-    const spot = new Vector3(lx, 0.05, lz).applyMatrix4(root);
-    wheel.position.copy(spot);
-    wheel.rotation.y = yaw;
+    wheel.scale.set(0.8, 0.8, 0.8);
+    wheel.position.set(xUnits * SCALE + lx, 0.04, zUnits * SCALE + lz);
+    wheel.rotation.y = Math.PI / 2;
     scene.add(wheel);
-    piece(batches.get(materials.black), root, lx, 0.1, lz, 0.05, 0.05, 0.05);
+    piece(dark, root, lx, 0.095, lz, 0.045, 0.04, 0.045);
   });
 }
 
@@ -387,7 +372,7 @@ function commit(scene, batches) {
   return made;
 }
 
-// layout: { acFront, acBack, lostZ, broomZ, standZ, tables:[[x,z],...], carts:[[x,z,yaw,loaded],...] }
+// layout: { acFront, acBack, lostZ, broomZ, standZ, tables:[[x,z],...], smallCart:[x,z] }
 export function addProps(scene, options) {
   const cfg = options.room.config;
   const walls = options.room.walls;
@@ -402,7 +387,7 @@ export function addProps(scene, options) {
     materials.red, materials.redDark, materials.tableTop, materials.tableEdge, materials.tableLeg
   ].concat(materials.cloth, materials.magazine).forEach((material) => batches.set(material, []));
 
-  addAcUnits(walls, cfg, materials, layout.acFront, layout.acBack);
+  const lights = addAcUnits(walls, cfg, materials, layout.acFront, layout.acBack);
   addLostAndFound(batches, materials, walls, cfg, layout.lostZ, plate);
   addBroom(scene, materials, cfg, layout.broomZ);
   addMagazineStand(batches, materials, scene, cfg, layout.standZ);
@@ -410,6 +395,10 @@ export function addProps(scene, options) {
     const root = addFoldingTable(batches, materials, t[0], t[1]);
     addFoldedStack(batches, materials, root, i ? 0.35 : -0.4, 0, i ? [1, 7, 0] : [0, 2, 1, 7]);
   });
-  layout.carts.forEach((c, i) => addCart(batches, materials, scene, c[0], c[1], c[2], 10 + i * 31, c[3]));
-  return commit(scene, batches);
+  addSmallCart(batches, materials, scene, layout.smallCart[0], layout.smallCart[1]);
+  return {
+    meshes: commit(scene, batches),
+    // The red lights breathe slowly.
+    tick: (t) => lights.forEach((m, i) => { m.opacity = 0.55 + 0.45 * Math.sin(t * 1.6 + i * 1.7) * Math.sin(t * 1.6 + i * 1.7); })
+  };
 }
