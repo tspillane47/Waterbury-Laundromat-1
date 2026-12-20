@@ -305,3 +305,9 @@ Drawn in `assets/three/models/details.js` (customerView only), using the plan co
 ### Overhead light
 
 Soft light pools on the floor where ceiling strips would be, and gentle shade along the walls, in `addOverheadLight` (details.js). Flat decals only, no fixtures drawn. Fewer pools on the low tier.
+
+### Hourglass shading and popover timer
+
+- Idle, coin only and unknown machines have no border. Offline machines keep a red border. The selected machine gets a pale border.
+- A running machine gets a translucent neon tint over its top (blue, amber for 10 minutes or less) that drains toward the back edge with a bright level line. Same fill estimate as the door fill. Code is in `models/topFrames.js`.
+- The popover closes by itself after 4 seconds. Hover or touch on it holds it open, and it closes 2 seconds after the pointer leaves (`POP_MS` in customerView.js).

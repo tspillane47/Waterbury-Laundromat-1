@@ -49,7 +49,7 @@ export function addSingleDryers(scene, machines, materials) {
       y: cabinetHeight(machine) + 0.008
     };
   }));
-  if (frames.mesh) meshes.push(frames.mesh);
+  if (frames.mesh) meshes.push(frames.mesh, frames.tint, frames.line);
 
   const handles = machines.map((machine, index) => {
     const box = footprint(machine);
@@ -72,7 +72,7 @@ export function addSingleDryers(scene, machines, materials) {
       },
       apply(view, selected) {
         const hex = selected ? mixHex(view.color) : view.color;
-        frames.paint(index, hex);
+        frames.paint(index, hex, view, selected);
         doors.paint(index, hex, view.fill, view.buttons);
       }
     };

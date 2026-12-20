@@ -72,7 +72,7 @@ export function addStackedDryers(scene, pairs, materials) {
     });
   });
   const frames = addTopFrames(scene, materials.status, frameUnits);
-  if (frames.mesh) meshes.push(frames.mesh);
+  if (frames.mesh) meshes.push(frames.mesh, frames.tint, frames.line);
 
   const handles = [];
   pairs.forEach((pair, index) => {
@@ -104,7 +104,7 @@ export function addStackedDryers(scene, pairs, materials) {
         },
         apply(view, selected) {
           const hex = selected ? mixHex(view.color) : view.color;
-          frames.paint(frameIndex, hex);
+          frames.paint(frameIndex, hex, view, selected);
           doors.paint(slotIndex, hex, view.fill, view.buttons);
         }
       });

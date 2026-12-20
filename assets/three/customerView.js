@@ -160,11 +160,13 @@ export function start(cap, loadMs, options) {
     const match = isMatch(handle.machine, view, chrome.getFilter());
     if (!active || match) {
       const color = active ? mixHex(view.color, 0xf6efe3, 0.42) : view.color;
-      return { color, fill: view.fill, buttons: buttonState(view), selected: selected === handle.id };
+      return { color, fill: view.fill, kind: view.kind, buttons: buttonState(view), selected: selected === handle.id };
     }
     return {
       color: mixHex(view.color, 0x141820, 0.78),
       fill: view.fill * 0.2,
+      kind: view.kind,
+      dim: true,
       buttons: "off",
       selected: false
     };
@@ -175,7 +177,7 @@ export function start(cap, loadMs, options) {
     const shown = handle.shown == null ? look.fill : handle.shown;
     const full = handle.view ? handle.view.fill : 0;
     const fill = look.fill === full ? shown : shown * 0.2;
-    handle.apply({ color: look.color, fill, buttons: look.buttons }, look.selected);
+    handle.apply({ color: look.color, fill, kind: look.kind, dim: look.dim, buttons: look.buttons }, look.selected);
   }
 
   function paintAll() {
@@ -264,13 +266,42 @@ export function start(cap, loadMs, options) {
       rig.focus(box.cx, box.cz);
     }
     pop.show(id);
+    autoFocus = true;
     pop.focusClose();
+    autoFocus = false;
+    startPopTimer(POP_MS);
     paintAll();
     queue();
   }
 
+  // The popover goes away on its own after a few seconds. Holding a finger or the
+  // mouse on it, or tabbing into it, keeps it open until the person lets go.
+  const POP_MS = 4000;
+  let popTimer = 0;
+  let autoFocus = false;
+  function stopPopTimer() {
+    if (popTimer) clearTimeout(popTimer);
+    popTimer = 0;
+  }
+  function startPopTimer(ms) {
+    stopPopTimer();
+    popTimer = setTimeout(() => {
+      popTimer = 0;
+      dismiss();
+    }, ms);
+  }
+  const popEl = pop.element;
+  if (popEl) {
+    popEl.addEventListener("pointerenter", stopPopTimer);
+    popEl.addEventListener("pointerdown", stopPopTimer);
+    popEl.addEventListener("pointerleave", () => { if (selected != null) startPopTimer(2000); });
+    popEl.addEventListener("focusin", () => { if (!autoFocus) stopPopTimer(); });
+    popEl.addEventListener("focusout", () => { if (selected != null) startPopTimer(2000); });
+  }
+
   // Called by the page when the machine is closed from outside (Escape, list).
   function clear() {
+    stopPopTimer();
     selected = null;
     pop.hide();
     paintAll();
@@ -470,6 +501,7 @@ export function start(cap, loadMs, options) {
     cameraButtons.forEach(([button, onClick]) => button.removeEventListener("click", onClick));
     renderer.domElement.removeEventListener("webglcontextlost", onLost);
     rig.dispose();
+    stopPopTimer();
     pop.destroy();
     releaseScene();
     materials.dispose();
