@@ -183,36 +183,38 @@ The live colors, the popover (number, size, status, time left, and the price alr
 
 Done on this branch. The test page is `poc-3d-phase5.html`. It is not in the nav or the sitemap, and it sends `noindex`. Phases 2, 3, and 4 stay as they were. `api/status.js` and `data/machines.js` were not changed.
 
-The page is the customer chrome on top of the phase 4 scene: summary, filters, a map or list, and a details panel. Status still comes from `statusClient.js`. Idle is "Not running". Coin only stays "Coin only, status not tracked". The words Open and Available are not used.
+The page is the customer chrome on top of the phase 4 scene: summary, filters, a map or list, and a small popover next to the tapped machine. Status still comes from `statusClient.js`. Idle is "Not running". Coin only stays "Coin only, status not tracked". The words Open and Available are not used.
 
 Summary, at the top: "Washers: X not running, Y running" and the same for dryers. Not running means idle only. Running includes the amber state (10 minutes or less). Coin only, offline, and unknown are in neither count, so the two numbers do not add up to every machine. "Next washer done in N min" (or dryer) shows the soonest running machine and hides when nothing is running. The phase 4 Live badge stays.
 
 Filters are one scrolling row of chips: All, Washers, Dryers, Not running, Running, Card accepted, Coin only. Type, status, and payment each keep one choice, and the choices combine. Size opens a small sheet: 20 lb, 30 lb, 40 lb and up, from `sizeLb`. Machines that do not match are dimmed, not removed, so the room stays readable. Matches get a lighter rim. The line under the chips says "6 machines", or "1 machine". If none match, the map and the list say "No machines match. Try a different filter."
 
-List versus sheet: tapping a list row does both. It switches to the map, eases the camera onto that machine, and opens the details panel. The map shows where it is. The panel has the facts. On a phone the panel is a bottom sheet about 45 percent of the screen, so the 3D view stays visible above it. Drag the handle down, tap Close, or press the phone Back button to dismiss it. Back uses a history entry, so the first press closes the sheet and the next press leaves the page. On a desktop the same panel sits on the right. Escape closes it too. `prefers-reduced-motion` snaps the camera instead of easing. Top view, Reset, and the swipe-to-tilt start are unchanged.
+Popover, not a panel (updated after the phase 6 review): tapping a machine on the map opens a small callout right beside it. It has four short lines: the number and size, the status with time left, the price already stored on the machine, and the "Report a problem" text link, plus an X. It never covers the tapped machine. It tries the right side first, then left, above, and below, keeps its side while it still fits, and is clamped inside the map. A small pointer shows which machine it belongs to. It follows the machine as the camera moves. A tap on the map does not move the camera. Close it with the X, a second tap on the machine, a tap on empty floor, or Escape. Taps on the callout itself do not reach the map. Picking from the list switches to the map, eases the camera to that machine, and opens the same popover. The old side panel and bottom sheet are gone, along with the history entry they used. `prefers-reduced-motion` snaps the camera instead of easing. Top view, Reset, and the swipe-to-tilt start are unchanged.
 
-The list is one row per machine: painted number, type, size, a status dot plus the status words, time left, and the price already stored on the machine. Sort is Time left (soonest running first, then not running, then the rest), Number, or Size. The list does not need WebGL. `?force2d=1` opens on the list, does not download Three.js, and still filters, sorts, and opens the sheet. The text message link works there too.
+When there is no 3D map on screen (the flat view, `?force2d=1`, or a device without WebGL), tapping a list row opens the same details inline, directly under that row, and tapping it again closes them.
 
-Details: painted number, type, size, brand, status words and color, time left, the price table from `prices`, card or coin, and the row or stack position. A "good for" line renders only when the machine record has `goodFor`. No record has that field today, so the line is absent. Do not invent one. "Report a problem" is an `sms:` link to +1 802 391 4447 with the machine name filled in.
+The list is one row per machine: painted number, type, size, a status dot plus the status words, time left, and the price already stored on the machine. Sort is Time left (soonest running first, then not running, then the rest), Number, or Size. The list does not need WebGL. `?force2d=1` opens on the list, does not download Three.js, and still filters, sorts, and opens the inline details. The text message link works there too.
 
-Photos live in `data/machine-photos.js`. Each slot is a type, size, and brand, with `src` pointed at `images/machines/` once a real photo exists. Every `src` is empty for now. The panel shows "Photo coming" instead of a broken image. Nothing from `images/Store map/` is used.
+Popover content: machine name with painted number (and top or bottom for a stacked dryer), size, a status dot with the status words and time left, the price line from `prices`, and "Report a problem", an `sms:` link to +1 802 391 4447 with the machine name filled in. The long details (brand, card or coin, row position, a "good for" line) are no longer shown. Do not invent a `goodFor` field.
+
+Photos still have slots in `data/machine-photos.js`, each a type, size, and brand with `src` pointed at `images/machines/`. Every `src` is empty and the popover does not show photos. Nothing from `images/Store map/` is used.
 
 Filtering and selecting repaint the existing machines. They do not rebuild the scene. `?perf=1` still works.
 
-Measured in headless Chrome on this Mac, 13 Dec 2026, with `?mock=1`, `?perf=1`, and the details panel open, while the camera moved. This is a desktop GPU, not a phone.
+Measured in headless Chrome on this Mac, 13 Dec 2026, with `?mock=1` and `?perf=1`, while the camera moved. These rows were measured with the earlier panel and the scene has not changed since. This is a desktop GPU, not a phone.
 
 | View | Pixel ratio | Draws | Triangles | fps |
 | --- | --- | --- | --- | --- |
-| 1280 x 800, side panel open | 1 | 52 | 33,948 | 60 |
-| 390 x 844, bottom sheet open | 2 | 48 | 33,900 | 60 |
+| 1280 x 800 | 1 | 52 | 33,948 | 60 |
+| 390 x 844 | 2 | 48 | 33,900 | 60 |
 
-Files: `poc-3d-phase5.html`, `assets/three/phase5-boot.js`, `assets/three/phase5.css`, `assets/three/customerState.js`, `assets/three/customerChrome.js`, `assets/three/customerView.js`, `data/machine-photos.js`. `cameraRig.js` gained a `focus` method so the camera can ease to one machine. Phases 2 to 4 do not call it.
+Files: `poc-3d-phase5.html`, `assets/three/phase5-boot.js`, `assets/three/phase5.css`, `assets/three/popover.js`, `assets/three/popover.css`, `assets/three/customerState.js`, `assets/three/customerChrome.js`, `assets/three/customerView.js`, `data/machine-photos.js`. `cameraRig.js` gained a `focus` method so the camera can ease to one machine. Phases 2 to 4 do not call it.
 
 ## Phase 6. Machines page, fallback, and phone performance
 
 Done on this branch. The live page is `/machines` (`machines.html`). It keeps the existing headline, intro, How it works, Machine guide, Good to know, nav, and footer. The old floor plan block is the flat view inside the same page. `machines-classic.html` is a copy of the page from before this phase, with `noindex`, and it is disallowed in `robots.txt`. It is not in the nav and not in `sitemap.xml`. Open it when you want the previous page back without a deploy rollback.
 
-The 3D view has the phase 5 summary, filters, Map and List toggle, and details panel. Status comes from the same `statusClient.js` used by the study pages. That client also feeds the flat plan through `window.__applyFloorStatus`, so the SVG does not poll on its own while this page is open. `machines-classic.html` does not set that hold, so the classic page still polls `/api/status` itself. `floorplan.js` is unchanged aside from that optional hold.
+The 3D view has the phase 5 summary, filters, Map and List toggle, and popover. Status comes from the same `statusClient.js` used by the study pages. That client also feeds the flat plan through `window.__applyFloorStatus`, so the SVG does not poll on its own while this page is open. `machines-classic.html` does not set that hold, so the classic page still polls `/api/status` itself. `floorplan.js` is unchanged aside from that optional hold.
 
 Three.js loads only on this page, and only after the window `load` event plus an idle callback, and only when the page is actually starting 3D. The import is `customerView.js`, which pulls `assets/vendor/three.min.js`. `?force2d=1` and a failed capability check never request that file. Other pages do not link the boot script.
 

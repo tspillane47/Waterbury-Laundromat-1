@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="assets/site.css">
 <link rel="stylesheet" href="assets/floor.css">
 <link rel="stylesheet" href="assets/three/machines.css">
+<link rel="stylesheet" href="assets/three/popover.css">
 </head>
 <body data-page="machines">
 <a class="skip" href="#content">Skip to content</a>
@@ -162,17 +163,8 @@
         <ul id="listRows" aria-label="Machines"></ul>
       </div>
     </div>
-    <p id="mapSummary" class="visually-hidden">The picture is a map of the store. Status, time left, and prices are written in the list and the details panel.</p>
+    <p id="mapSummary" class="visually-hidden">The picture is a map of the store. Status, time left, and prices are written in the list and in the popover that opens next to a machine.</p>
     <p class="twin-key">Blue means running. Amber means 10 minutes or less. Green means not running. Gray means coin only or status unavailable.</p>
-    <section id="sheet" class="sheet" role="dialog" aria-labelledby="sheetTitle" hidden>
-      <div class="sheet-bar">
-        <button type="button" class="sheet-handle" data-sheet-handle aria-label="Drag down to close">
-          <span aria-hidden="true"></span>
-        </button>
-        <button type="button" class="sheet-close" data-close-sheet aria-label="Close">×</button>
-      </div>
-      <div id="sheetBody" class="sheet-body"></div>
-    </section>
   </section>
   <section class="open-block">
     <h2>Machine types and prices</h2>

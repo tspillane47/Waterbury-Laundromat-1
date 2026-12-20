@@ -9,12 +9,7 @@ import {
   colorCss,
   compareMachines,
   priceLine,
-  priceRows,
-  positionLine,
-  goodForLine,
-  findPhoto,
   typeWord,
-  payWord,
   smsHref,
   machineTitle
 } from "./customerState.js";
@@ -26,10 +21,10 @@ export function mountCustomer(opts) {
   let mode = "map";
   let sortKey = "time";
   let openId = null;
-  let stack = [];
-  let ignorePop = false;
   let lastFocus = null;
   const byId = new Map(machines.map((machine) => [machine.id, machine]));
+  // With no 3D map on screen, details open right under the list row instead.
+  const inlineDetails = () => opts.mapEnabled === false || !!(opts.inlineDetails && opts.inlineDetails());
 
   const washersEl = document.querySelector("[data-washers]");
   const dryersEl = document.querySelector("[data-dryers]");
@@ -40,21 +35,12 @@ export function mountCustomer(opts) {
   const list = document.getElementById("list");
   const rows = document.getElementById("listRows");
   const sort = document.getElementById("sort");
-  const sheet = document.getElementById("sheet");
-  const sheetBody = document.getElementById("sheetBody");
   const sizeSheet = document.getElementById("sizeSheet");
   const sizeChip = document.querySelector("[data-size-open]");
   const badge = document.getElementById("liveBadge");
   const badgeText = document.querySelector("[data-live-text]");
   const flatNote = document.getElementById("flatNote");
   const stage = document.getElementById("stage");
-
-  const sideQuery = window.matchMedia("(min-width: 900px)");
-  function applyLayout() {
-    document.body.dataset.layout = sideQuery.matches ? "side" : "sheet";
-  }
-  applyLayout();
-  sideQuery.addEventListener("change", applyLayout);
 
   document.querySelectorAll("[data-filter]").forEach((button) => {
     button.addEventListener("click", () => onChip(button.getAttribute("data-filter")));
@@ -72,12 +58,9 @@ export function mountCustomer(opts) {
       renderList();
     });
   }
-  const closeBtn = document.querySelector("[data-close-sheet]");
-  if (closeBtn) closeBtn.addEventListener("click", () => closeTop(false));
   const sizeClose = document.querySelector("[data-close-size]");
   if (sizeClose) sizeClose.addEventListener("click", () => closeSize());
 
-  bindDrag();
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     if (sizeSheet && !sizeSheet.hidden) {
@@ -85,17 +68,10 @@ export function mountCustomer(opts) {
       closeSize();
       return;
     }
-    if (stack.length) {
+    if (openId != null) {
       event.preventDefault();
-      closeTop(false);
+      closeMachine();
     }
-  });
-  window.addEventListener("popstate", () => {
-    if (ignorePop) {
-      ignorePop = false;
-      return;
-    }
-    closeTop(true);
   });
 
   const badgeTimer = setInterval(paintBadge, 1000);
@@ -174,7 +150,6 @@ export function mountCustomer(opts) {
     if (mapEmpty) mapEmpty.hidden = !(empty && mode === "map");
     if (listEmpty) listEmpty.hidden = !(empty && mode === "list");
     renderRows(listMachines);
-    if (openId) fillSheet(byId.get(openId));
     paintBadge();
     paintChips();
   }
@@ -223,6 +198,15 @@ export function mountCustomer(opts) {
 
       button.append(num, meta, state, time, price);
       item.appendChild(button);
+      if (inlineDetails()) {
+        const detail = document.createElement("div");
+        detail.className = "row-detail";
+        detail.dataset.detailFor = machine.id;
+        detail.hidden = openId !== machine.id;
+        if (openId === machine.id) fillPopover(detail, machine.id);
+        item.appendChild(detail);
+        button.setAttribute("aria-expanded", openId === machine.id ? "true" : "false");
+      }
       frag.appendChild(item);
     });
     rows.replaceChildren(frag);
@@ -230,9 +214,19 @@ export function mountCustomer(opts) {
 
   function pick(id, source) {
     lastFocus = source || document.activeElement;
+    if (inlineDetails()) {
+      toggleRowDetail(id);
+      return;
+    }
     setMode("map");
     if (opts.onSelect) opts.onSelect(id);
     openMachine(id);
+  }
+
+  function toggleRowDetail(id) {
+    const wasOpen = openId === id;
+    openId = wasOpen ? null : id;
+    refresh();
   }
 
   function setMode(next) {
@@ -251,112 +245,62 @@ export function mountCustomer(opts) {
   }
 
   function openMachine(id) {
-    const machine = byId.get(id);
-    if (!machine) return;
+    if (!byId.get(id)) return;
     openId = id;
-    fillSheet(machine);
-    showDetails();
-    const closer = document.querySelector("[data-close-sheet]");
-    if (closer) closer.focus({ preventScroll: true });
   }
 
-  function fillSheet(machine) {
-    if (!sheetBody || !machine) return;
+  function closeMachine() {
+    if (openId == null) return;
+    openId = null;
+    if (inlineDetails()) refresh();
+    if (opts.onClose) opts.onClose();
+    if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus({ preventScroll: true });
+  }
+
+  // Builds the small callout for one machine. Short on purpose: no scrolling.
+  function fillPopover(container, id) {
+    const machine = byId.get(id);
+    if (!container || !machine) return;
     const status = client.getStatus(machine.id);
-    const photo = findPhoto(machine);
-    const src = photo && photo.src ? photo.src : "";
-    const alt = photo && photo.alt ? photo.alt : typeWord(machine) + " photo";
-    sheetBody.replaceChildren();
+    container.replaceChildren();
 
-    const figure = document.createElement("div");
-    figure.className = "photo-slot";
-    if (src) {
-      const img = document.createElement("img");
-      img.src = src;
-      img.alt = alt;
-      figure.appendChild(img);
-    } else {
-      const hold = document.createElement("p");
-      hold.className = "photo-hold";
-      hold.dataset.photoPlaceholder = "true";
-      hold.textContent = "Photo coming";
-      figure.appendChild(hold);
-    }
-    sheetBody.appendChild(figure);
-
-    addLine(sheetBody, "h2", machineTitle(machine), "sheet-title");
-    addLine(sheetBody, "p", "Painted number " + machine.paintedNumber);
-    addLine(sheetBody, "p", typeWord(machine));
-    addLine(sheetBody, "p", machine.sizeLb + " lb");
-    addLine(sheetBody, "p", machine.brand || "");
+    const title = document.createElement("p");
+    title.className = "pop-title";
+    title.textContent = machineTitle(machine);
+    const size = document.createElement("span");
+    size.className = "pop-size";
+    size.textContent = " " + machine.sizeLb + " lb";
+    title.appendChild(size);
+    container.appendChild(title);
 
     const state = document.createElement("p");
-    state.className = "sheet-status";
+    state.className = "pop-status";
     const dot = document.createElement("span");
-    dot.className = "status-dot";
+    dot.className = "pop-dot";
     dot.style.background = colorCss(status.color);
     dot.setAttribute("aria-hidden", "true");
-    const words = document.createElement("span");
-    words.textContent = statusWord(status);
-    state.append(dot, words);
-    sheetBody.appendChild(state);
-
     const left = timeLeft(status);
-    if (left) addLine(sheetBody, "p", left, "sheet-time");
+    const words = document.createElement("span");
+    words.textContent = statusWord(status) + (left ? ", " + left : "");
+    state.append(dot, words);
+    container.appendChild(state);
 
-    const prices = priceRows(machine);
-    if (prices.length) {
-      const table = document.createElement("table");
-      table.className = "price-table";
-      const caption = document.createElement("caption");
-      caption.textContent = "Price";
-      table.appendChild(caption);
-      prices.forEach((row) => {
-        const tr = document.createElement("tr");
-        const th = document.createElement("th");
-        th.scope = "row";
-        th.textContent = row.label;
-        const td = document.createElement("td");
-        td.textContent = row.value;
-        tr.append(th, td);
-        table.appendChild(tr);
-      });
-      sheetBody.appendChild(table);
-    }
-
-    addLine(sheetBody, "p", payWord(machine));
-    const place = positionLine(machine);
-    if (place) addLine(sheetBody, "p", place);
-    const good = goodForLine(machine);
-    if (good) addLine(sheetBody, "p", good, "", "data-good-for");
+    addLine(container, "p", priceLine(machine), "pop-price");
 
     const link = document.createElement("a");
-    link.id = "smsLink";
-    link.className = "sms-link";
+    link.className = "pop-link";
     link.href = smsHref(machineTitle(machine));
     link.textContent = "Report a problem";
     link.setAttribute("aria-label", "Report a problem by text message to 802-391-4447");
-    sheetBody.appendChild(link);
+    container.appendChild(link);
   }
 
-  function addLine(parent, tag, text, className, dataName) {
+  function addLine(parent, tag, text, className) {
     if (!text) return;
     const node = document.createElement(tag);
     if (className) node.className = className;
-    if (tag === "h2") node.id = "sheetTitle";
-    if (dataName) node.setAttribute(dataName, "true");
     node.textContent = text;
     parent.appendChild(node);
-  }
-
-  function showDetails() {
-    if (!sheet) return;
-    sheet.hidden = false;
-    sheet.classList.add("is-open");
-    if (stack[stack.length - 1] !== "details") {
-      stack.push("details");
-      history.pushState({ phase5: "details" }, "");
-    }
   }
 
   function openSize() {
@@ -373,56 +317,6 @@ export function mountCustomer(opts) {
   function chooseSize(value) {
     setFilter({ size: value || "all" });
     closeSize();
-  }
-
-  function hide(name) {
-    if (name === "details") {
-      openId = null;
-      if (sheet) {
-        sheet.classList.remove("is-open");
-        sheet.hidden = true;
-        sheet.style.transform = "";
-      }
-      if (opts.onClose) opts.onClose();
-      if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus({ preventScroll: true });
-    }
-  }
-
-  function closeTop(fromPop) {
-    const name = stack.pop();
-    if (!name) return;
-    hide(name);
-    if (!fromPop) {
-      ignorePop = true;
-      history.back();
-    }
-  }
-
-  function bindDrag() {
-    const handle = document.querySelector("[data-sheet-handle]");
-    if (!handle || !sheet) return;
-    let drag = null;
-    handle.addEventListener("pointerdown", (event) => {
-      if (document.body.dataset.layout === "side") return;
-      drag = { y: event.clientY };
-      sheet.style.transition = "none";
-      try { handle.setPointerCapture(event.pointerId); } catch (err) { /* synthetic events */ }
-    });
-    handle.addEventListener("pointermove", (event) => {
-      if (!drag) return;
-      const dy = Math.max(0, event.clientY - drag.y);
-      sheet.style.transform = "translateY(" + dy + "px)";
-    });
-    handle.addEventListener("pointerup", (event) => finishDrag(event.clientY));
-    handle.addEventListener("pointercancel", () => finishDrag(drag ? drag.y : 0));
-    function finishDrag(y) {
-      if (!drag) return;
-      const dy = y - drag.y;
-      drag = null;
-      sheet.style.transition = "";
-      sheet.style.transform = "";
-      if (dy > 64 && stack[stack.length - 1] === "details") closeTop(false);
-    }
   }
 
   function paintBadge() {
@@ -466,12 +360,13 @@ export function mountCustomer(opts) {
     destroy,
     setMode,
     openMachine,
+    closeMachine,
+    fillPopover,
     pick,
     setFilter,
     getFilter: () => Object.assign({}, filter),
     mode: () => mode,
     sortKey: () => sortKey,
-    openId: () => openId,
-    stack: () => stack.slice()
+    openId: () => openId
   };
 }

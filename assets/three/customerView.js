@@ -24,10 +24,12 @@ import { addRoom } from "./room.js";
 import { shiftMachines, shiftBlockFixtures } from "./layoutShift.js";
 import { groupMachines, footprint, SCALE } from "./storeMath.js";
 import { isFiltering, isMatch, mixHex } from "./customerState.js";
+import { createPopover } from "./popover.js";
 
 const flat = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
 const boxPos = new Vector3();
 const boxScale = new Vector3();
+const corner = new Vector3();
 
 export function start(cap, loadMs, options) {
   const client = options.client;
@@ -81,6 +83,10 @@ export function start(cap, loadMs, options) {
   addNumbers(scene, materials.number, handles.map((handle) => handle.number));
 
   let selected = null;
+  const pop = createPopover(stage, {
+    fill: (el, id) => options.fillPopover && options.fillPopover(el, id),
+    onClose: () => dismiss()
+  });
   const raycaster = new Raycaster();
   const pointer = { x: 0, y: 0 };
   const pickMeshes = [];
@@ -161,6 +167,7 @@ export function start(cap, loadMs, options) {
       if (cap.reduced || handle.shown == null) handle.shown = handle.view.fill;
     });
     paintAll();
+    pop.refresh();
     queue();
   }
 
@@ -224,20 +231,72 @@ export function start(cap, loadMs, options) {
     return null;
   }
 
-  function focus(id) {
+  // moveCamera is true when the pick came from the list, where the machine may
+  // be off screen. A tap on the map keeps the camera where the person put it.
+  function focus(id, moveCamera) {
     const handle = byId.get(id);
     if (!handle) return;
     selected = id;
-    const box = footprint(handle.machine);
-    rig.focus(box.cx, box.cz);
+    if (moveCamera !== false) {
+      const box = footprint(handle.machine);
+      rig.focus(box.cx, box.cz);
+    }
+    pop.show(id);
+    pop.focusClose();
     paintAll();
     queue();
   }
 
+  // Called by the page when the machine is closed from outside (Escape, list).
   function clear() {
     selected = null;
+    pop.hide();
     paintAll();
     queue();
+  }
+
+  // Called from inside the map (X, tap the machine again, tap empty floor).
+  function dismiss() {
+    if (selected == null) return;
+    clear();
+    if (options.onDismiss) options.onDismiss();
+  }
+
+  function machineRect(handle) {
+    const box = footprint(handle.machine);
+    const top = Math.max(0.3, handle.anchor.y - 0.05);
+    const w = stage.clientWidth || 1;
+    const h = stage.clientHeight || 1;
+    camera.updateMatrixWorld();
+    let l = Infinity;
+    let t = Infinity;
+    let r = -Infinity;
+    let b = -Infinity;
+    const xs = [box.x0, box.x1];
+    const zs = [box.z0, box.z1];
+    const ys = [0, top];
+    for (let i = 0; i < 2; i++) {
+      for (let j = 0; j < 2; j++) {
+        for (let k = 0; k < 2; k++) {
+          corner.set(xs[i], ys[k], zs[j]).project(camera);
+          if (corner.z > 1) return null;
+          const px = (corner.x * 0.5 + 0.5) * w;
+          const py = (-corner.y * 0.5 + 0.5) * h;
+          if (px < l) l = px;
+          if (px > r) r = px;
+          if (py < t) t = py;
+          if (py > b) b = py;
+        }
+      }
+    }
+    return { l, t, r, b };
+  }
+
+  function placePopover() {
+    if (selected == null || !pop.isOpen()) return;
+    const handle = byId.get(selected);
+    if (!handle) return;
+    pop.place(machineRect(handle), stage.clientWidth || 1, stage.clientHeight || 1);
   }
 
   function loop(now) {
@@ -261,6 +320,7 @@ export function start(cap, loadMs, options) {
     if (probing || moving || dirty || filling) {
       room.update(camera);
       renderer.render(scene, camera);
+      placePopover();
       dirty = false;
       sample(now);
     }
@@ -316,8 +376,11 @@ export function start(cap, loadMs, options) {
     },
     onTap(x, y) {
       const id = pickAt(x, y);
-      if (!id) return;
-      focus(id);
+      if (!id || id === selected) {
+        dismiss();
+        return;
+      }
+      focus(id, false);
       if (options.onPick) options.onPick(id);
     },
     onHint() {
@@ -374,6 +437,7 @@ export function start(cap, loadMs, options) {
     cameraButtons.forEach(([button, onClick]) => button.removeEventListener("click", onClick));
     renderer.domElement.removeEventListener("webglcontextlost", onLost);
     rig.dispose();
+    pop.destroy();
     releaseScene();
     materials.dispose();
     room.dispose();
@@ -432,6 +496,11 @@ export function start(cap, loadMs, options) {
       dispose(false);
     },
     pose: () => rig.pose(),
+    // Test helper: where a machine is on screen, in stage pixels.
+    rectOf(id) {
+      const handle = byId.get(id);
+      return handle ? machineRect(handle) : null;
+    },
     stats() {
       if (dead) return null;
       renderer.render(scene, camera);

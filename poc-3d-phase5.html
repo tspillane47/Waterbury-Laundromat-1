@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/three/phase5.css">
+  <link rel="stylesheet" href="assets/three/popover.css">
 </head>
 <body>
   <div class="app">
@@ -60,15 +61,6 @@
       </div>
       <p id="flatNote" class="flat-note" hidden>3D is off for this link. The list still works. <a href="/machines">Floor plan</a></p>
     </div>
-    <section id="sheet" class="sheet" role="dialog" aria-labelledby="sheetTitle" hidden>
-      <div class="sheet-bar">
-        <button type="button" class="sheet-handle" data-sheet-handle aria-label="Drag down to close">
-          <span aria-hidden="true"></span>
-        </button>
-        <button type="button" class="sheet-close" data-close-sheet aria-label="Close">×</button>
-      </div>
-      <div id="sheetBody" class="sheet-body"></div>
-    </section>
     <section id="controls" class="controls">
       <button type="button" data-camera="top">Top view</button>
       <button type="button" data-camera="reset">Reset</button>

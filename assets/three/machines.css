@@ -35,7 +35,6 @@
 .twin-bar button,
 .filters button,
 .size-sheet button,
-.sheet button,
 .machine-row {
   font: inherit;
   color: var(--twin-cream);
@@ -62,7 +61,6 @@
 .twin-bar button:focus-visible,
 .filters button:focus-visible,
 .size-sheet button:focus-visible,
-.sheet button:focus-visible,
 .machine-row:focus-visible,
 .sort select:focus-visible {
   outline: 2px solid var(--twin-cream);
@@ -353,129 +351,6 @@
   line-height: 1.45;
 }
 
-.sheet {
-  position: fixed;
-  z-index: 40;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 45vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--twin-navy);
-  color: var(--twin-cream);
-  border-top: 1px solid var(--twin-line);
-  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.35);
-  transform: translateY(110%);
-}
-
-.sheet.is-open { transform: translateY(0); }
-.sheet[hidden] { display: none; }
-
-.sheet-bar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  min-height: 44px;
-  flex: 0 0 auto;
-}
-
-.sheet-handle {
-  width: 120px;
-  border: 0;
-  background: transparent;
-}
-
-.sheet-handle span {
-  display: block;
-  width: 48px;
-  height: 4px;
-  margin: 0 auto;
-  border-radius: 4px;
-  background: var(--twin-dim);
-}
-
-.sheet-close {
-  position: absolute;
-  right: 8px;
-  top: 4px;
-  width: 44px;
-  padding: 0;
-  font-size: 28px;
-  line-height: 1;
-}
-
-.sheet-body {
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 0 16px 16px;
-}
-
-.sheet-title {
-  margin: 0 0 4px;
-  font-family: "Playfair Display", Georgia, serif;
-  font-size: 26px;
-}
-
-.sheet-body p { margin: 0 0 4px; font-weight: 700; }
-.sheet-status { display: flex; align-items: center; }
-.photo-slot { margin-bottom: 8px; }
-
-.photo-slot img {
-  width: 100%;
-  max-height: 140px;
-  object-fit: cover;
-  border-radius: 12px;
-}
-
-.photo-hold {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 88px;
-  margin: 0 0 8px;
-  border-radius: 12px;
-  border: 1px dashed var(--twin-line);
-  color: var(--twin-dim);
-  font-weight: 700;
-}
-
-.price-table {
-  width: 100%;
-  margin: 8px 0;
-  border-collapse: collapse;
-}
-
-.price-table caption {
-  text-align: left;
-  font-weight: 800;
-  margin-bottom: 4px;
-}
-
-.price-table th,
-.price-table td {
-  text-align: left;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--twin-line);
-  font-weight: 700;
-}
-
-.price-table td { text-align: right; }
-
-.sms-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin-top: 8px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--twin-amber);
-  color: var(--twin-navy);
-  font-weight: 800;
-  text-decoration: none;
-}
-
 #demoPanel:not([hidden]) { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 
 body[data-page="machines"] .perf {
@@ -498,28 +373,13 @@ body[data-page="machines"] .perf {
     min-height: 640px;
     aspect-ratio: 4 / 5;
   }
-
-  .sheet {
-    left: auto;
-    top: 0;
-    width: min(380px, 36vw);
-    height: 100%;
-    border-top: 0;
-    border-left: 1px solid var(--twin-line);
-    transform: translateX(110%);
-  }
-
-  .sheet.is-open { transform: translateX(0); }
-  .sheet-handle { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sheet,
   #stage canvas,
   #hint { transition: none; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .sheet { transition: transform 0.28s ease; }
   #stage canvas { transition: opacity 0.4s ease; }
 }

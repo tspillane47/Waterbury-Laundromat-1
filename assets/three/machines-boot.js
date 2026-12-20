@@ -47,6 +47,7 @@ chrome = mountCustomer({
   machines,
   client,
   mapEnabled: true,
+  inlineDetails: () => style !== "3d" || !viewApi,
   onSelect(id) {
     if (style === "3d" && viewApi) viewApi.focus(id);
   },
@@ -104,7 +105,9 @@ window.__twin = {
   probeFps: () => probeFps,
   using3d: () => !!viewApi,
   tier: gate.quality,
-  stats: () => (viewApi ? viewApi.stats() : null)
+  stats: () => (viewApi ? viewApi.stats() : null),
+  rectOf: (id) => (viewApi ? viewApi.rectOf(id) : null),
+  select: (id) => chrome.pick(id)
 };
 
 function chooseStyle() {
@@ -136,6 +139,7 @@ function applyChrome() {
   applyPanels();
   const root = document.querySelector(".twin");
   if (root) root.classList.toggle("is-flat", style === "flat");
+  if (chrome) chrome.refresh();
 }
 
 function applyPanels() {
@@ -188,8 +192,12 @@ function begin3d() {
         chrome,
         pageScroll: true,
         probe: !gate.force3d,
+        fillPopover: (el, id) => chrome.fillPopover(el, id),
         onPick(id) {
           chrome.openMachine(id);
+        },
+        onDismiss() {
+          chrome.closeMachine();
         },
         onGrab(grabbed) {
           if (exitNote) exitNote.hidden = !grabbed;

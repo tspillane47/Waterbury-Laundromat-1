@@ -82,8 +82,12 @@ const ready = (async () => {
       viewApi = view.start(cap, performance.now() - started, {
         client,
         chrome,
+        fillPopover: (el, id) => chrome.fillPopover(el, id),
         onPick(id) {
           chrome.openMachine(id);
+        },
+        onDismiss() {
+          chrome.closeMachine();
         }
       });
     } catch (err) {
@@ -109,7 +113,6 @@ window.__phase5 = {
   setMode: (name) => chrome.setMode(name),
   select: (id) => chrome.pick(id),
   openId: () => chrome.openId(),
-  stack: () => chrome.stack(),
   pose: () => (viewApi ? viewApi.pose() : null),
   stats: () => (viewApi ? viewApi.stats() : null),
   demo: runDemo
