@@ -17,6 +17,7 @@ import { addFrontLoaders } from "./models/frontLoader.js";
 import { addStackedDryers } from "./models/stackDryer.js";
 import { addSingleDryers } from "./models/singleDryer.js";
 import { addFixtures } from "./models/fixtures.js";
+import { addStoreDetails } from "./models/details.js";
 import { addNumbers } from "./models/numberLabels.js";
 import { disposeGeos, unitBox, unitCircle, unitTorus, gasketTorus, unitPlane, buttonGeo } from "./models/geos.js";
 import { createInstances, setInstance, flush } from "./models/instanceUtil.js";
@@ -84,7 +85,8 @@ export function start(cap, loadMs, options) {
   const washers = addFrontLoaders(scene, grouped.washers, materials);
   const stacks = addStackedDryers(scene, grouped.pairs, materials);
   const singles = addSingleDryers(scene, grouped.singles, materials);
-  const fixtureMeshes = addFixtures(scene, fixtures, materials);
+  const fixtureMeshes = addFixtures(scene, fixtures, materials, { detailed: true });
+  addStoreDetails(scene, { room, machines, fixtures });
   addDryerShadows(scene, grouped.pairs, materials);
   [washers, stacks, singles].forEach((set) => {
     if (set.tick && set.running) fxSets.push(set);

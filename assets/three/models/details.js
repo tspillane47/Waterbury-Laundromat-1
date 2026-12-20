@@ -1,0 +1,489 @@
+import {
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  MeshBasicMaterial,
+  BoxGeometry,
+  CylinderGeometry,
+  SphereGeometry,
+  TorusGeometry,
+  PlaneGeometry,
+  CanvasTexture,
+  SRGBColorSpace,
+  Matrix4,
+  Quaternion,
+  Vector3,
+  Euler
+} from "../../vendor/three.min.js";
+import { SCALE, cabinetHeight } from "../storeMath.js";
+import { unitBox } from "./geos.js";
+import { createInstances, flush } from "./instanceUtil.js";
+
+// Real store details taken from the owner's photos: black runner mats, the black
+// bulkhead strips and posts on the islands, navy leather armchairs with a wooden
+// side table, molded blue wall chairs, wall TV and fans, the hanging window plant,
+// and the back wall (soap center, change machine, white office door, black door).
+// Positions are diagram units like the rest of the plan. Anything not read off a
+// photo is listed under "Needs owner check" in docs/3d-plan.md.
+
+const q = new Quaternion();
+const qa = new Quaternion();
+const eul = new Euler();
+const vec = new Vector3();
+const one = new Vector3(1, 1, 1);
+const sv = new Vector3();
+const local = new Matrix4();
+const AXIS_Y = new Vector3(0, 1, 0);
+
+function rootAt(x, z, yaw) {
+  const m = new Matrix4();
+  m.compose(vec.set(x, 0, z), q.setFromAxisAngle(AXIS_Y, yaw || 0), one);
+  return m;
+}
+
+function piece(list, root, lx, ly, lz, w, h, d, tilt, yaw) {
+  qa.setFromAxisAngle(AXIS_Y, yaw || 0);
+  q.setFromEuler(eul.set(tilt || 0, 0, 0));
+  qa.multiply(q);
+  local.compose(vec.set(lx, ly, lz), qa, sv.set(w, h, d));
+  list.push(root.clone().multiply(local));
+}
+
+function commit(scene, batches) {
+  const made = [];
+  batches.forEach((list, material) => {
+    if (!list.length) return;
+    const mesh = createInstances(unitBox, material, list.length);
+    list.forEach((m, index) => mesh.setMatrixAt(index, m));
+    flush(mesh);
+    scene.add(mesh);
+    made.push(mesh);
+  });
+  return made;
+}
+
+function std(color, rough, metal, env) {
+  return new MeshStandardMaterial({
+    color,
+    roughness: rough,
+    metalness: metal || 0,
+    envMapIntensity: env === undefined ? 0.3 : env
+  });
+}
+
+function canvasMap(width, height, draw) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  draw(canvas.getContext("2d"), width, height);
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  return map;
+}
+
+function bounds(list) {
+  return {
+    x0: Math.min.apply(null, list.map((m) => m.x)),
+    x1: Math.max.apply(null, list.map((m) => m.x + m.w)),
+    z0: Math.min.apply(null, list.map((m) => m.y)),
+    z1: Math.max.apply(null, list.map((m) => m.y + m.h))
+  };
+}
+
+function runnerMats(machines, floor, extra) {
+  const mats = [];
+  const aisleMaxX = Math.min.apply(null, machines.filter((m) => m.row === "right-wall").map((m) => m.x)) - 6 - 74 - 4;
+  const pick = (row, facing) => machines.filter((m) => m.row === row && m.facing === facing);
+  const push = (x0, x1, z0, z1, clamp) => {
+    if (clamp) x1 = Math.min(x1, aisleMaxX);
+    if (x1 - x0 > 20 && z1 - z0 > 20) mats.push({ x0, x1, z0, z1 });
+  };
+  const frontIsland = pick("front-island", "front");
+  const backIsland = pick("front-island", "back");
+  const midFront = pick("middle-island", "front");
+  const midBack = pick("middle-island", "back");
+  const backWall = pick("back-wall", "front");
+  if (frontIsland.length) {
+    const b = bounds(frontIsland);
+    push(b.x0 - 10, b.x1 + 10, b.z1 + 8, b.z1 + 8 + 78);
+  }
+  if (backIsland.length && midFront.length) {
+    const a = bounds(backIsland);
+    const c = bounds(midFront);
+    push(Math.min(a.x0, c.x0) - 10, Math.max(a.x1, c.x1) + 10, c.z1 + 7, a.z0 - 7, true);
+  }
+  if (backWall.length && midBack.length) {
+    const a = bounds(backWall);
+    const c = bounds(midBack);
+    push(Math.min(a.x0, c.x0) - 10, Math.max(a.x1, c.x1) + 10, a.z1 + 7, c.z0 - 7, true);
+  }
+  const wall = machines.filter((m) => m.row === "right-wall");
+  const rearDryers = wall.filter((m) => m.type === "dryer" && m.stack && m.stack.indexOf("rear") === 0);
+  const frontDryers = wall.filter((m) => m.type === "dryer" && m.stack && m.stack.indexOf("front") === 0);
+  const washers = wall.filter((m) => m.type === "washer");
+  [rearDryers, washers, frontDryers].forEach((group) => {
+    if (!group.length) return;
+    const b = bounds(group);
+    push(b.x0 - 6 - 74, b.x0 - 6, Math.max(floor.y + 6, b.z0 - 8), Math.min(floor.y + floor.h - 6, b.z1 + 8));
+  });
+  (extra || []).forEach((m) => mats.push(m));
+  return mats;
+}
+
+function addMats(batches, materials, list) {
+  list.forEach((m) => {
+    const cx = ((m.x0 + m.x1) / 2) * SCALE;
+    const cz = ((m.z0 + m.z1) / 2) * SCALE;
+    const w = (m.x1 - m.x0) * SCALE;
+    const d = (m.z1 - m.z0) * SCALE;
+    const root = rootAt(cx, cz, 0);
+    piece(batches.get(materials.matEdge), root, 0, 0.0025, 0, w, 0.005, d);
+    piece(batches.get(materials.matPad), root, 0, 0.0033, 0, w - 0.1, 0.0066, d - 0.1);
+  });
+}
+
+function addIslandBlack(batches, materials, machines) {
+  const black = batches.get(materials.black);
+  ["front-island", "middle-island"].forEach((row) => {
+    const set = machines.filter((m) => m.row === row);
+    if (!set.length) return;
+    const b = bounds(set);
+    const w = (b.x1 - b.x0) * SCALE + 0.1;
+    const d = (b.z1 - b.z0) * SCALE + 0.1;
+    // Black skirt under the whole island, a little wider than the machines.
+    piece(black, rootAt(((b.x0 + b.x1) / 2) * SCALE, ((b.z0 + b.z1) / 2) * SCALE, 0), 0, 0.035, 0, w, 0.07, d);
+    // Black bulkhead strip in the gap between the two back to back rows.
+    const back = set.filter((m) => m.facing === "back");
+    const front = set.filter((m) => m.facing === "front");
+    if (!back.length || !front.length) return;
+    const bb = bounds(back);
+    const fb = bounds(front);
+    const gap = fb.z0 - bb.z1;
+    if (gap < 4) return;
+    const top = Math.min(
+      Math.min.apply(null, back.map(cabinetHeight)),
+      Math.min.apply(null, front.map(cabinetHeight))
+    ) + 0.035;
+    piece(black, rootAt(((b.x0 + b.x1) / 2) * SCALE, ((bb.z1 + fb.z0) / 2) * SCALE, 0), 0, top / 2, 0, w, top, gap * SCALE);
+  });
+  // Black square post at the left end of the middle island, seen in several photos.
+  const mid = machines.filter((m) => m.row === "middle-island");
+  if (mid.length) {
+    const b = bounds(mid);
+    const back = mid.filter((m) => m.facing === "back");
+    const front = mid.filter((m) => m.facing === "front");
+    const zMid = back.length && front.length ? (bounds(back).z1 + bounds(front).z0) / 2 : (b.z0 + b.z1) / 2;
+    piece(black, rootAt((b.x0 - 22) * SCALE, zMid * SCALE, 0), 0, 0.65, 0, 0.28, 1.3, 0.28);
+  }
+}
+
+function addArmchairs(batches, materials, fixtures) {
+  const leather = batches.get(materials.leather);
+  const dark = batches.get(materials.black);
+  const wood = batches.get(materials.tableWood);
+  const paper = batches.get(materials.paper);
+  const chairs = fixtures.filter((item) => item.kind === "chair" && item.variant === "black");
+  chairs.forEach((item, index) => {
+    const cx = (item.x + item.w / 2) * SCALE;
+    const cz = (item.y + item.h / 2) * SCALE;
+    // Each chair turns a little toward the table between them.
+    const yaw = index % 2 === 0 ? -0.2 : 0.2;
+    const root = rootAt(cx, cz, yaw);
+    piece(leather, root, 0, 0.27, 0.03, 0.66, 0.2, 0.74);
+    piece(leather, root, 0, 0.44, -0.04, 0.64, 0.13, 0.62);
+    piece(leather, root, -0.38, 0.45, 0.02, 0.15, 0.4, 0.78);
+    piece(leather, root, 0.38, 0.45, 0.02, 0.15, 0.4, 0.78);
+    piece(leather, root, -0.38, 0.67, -0.04, 0.17, 0.06, 0.64);
+    piece(leather, root, 0.38, 0.67, -0.04, 0.17, 0.06, 0.64);
+    piece(leather, root, 0, 0.7, 0.33, 0.78, 0.56, 0.15, 0.2);
+    [[-0.36, -0.3], [0.36, -0.3], [-0.36, 0.32], [0.36, 0.32]].forEach((leg) => {
+      piece(dark, root, leg[0], 0.085, leg[1], 0.04, 0.17, 0.04);
+    });
+  });
+  const table = fixtures.find((item) => item.kind === "table");
+  if (table) {
+    const root = rootAt((table.x + table.w / 2) * SCALE, (table.y + table.h / 2) * SCALE, 0);
+    piece(wood, root, 0, 0.47, 0, 0.58, 0.05, 0.48);
+    [[-0.24, -0.19], [0.24, -0.19], [-0.24, 0.19], [0.24, 0.19]].forEach((leg) => {
+      piece(wood, root, leg[0], 0.225, leg[1], 0.06, 0.45, 0.06);
+    });
+    piece(wood, root, 0, 0.14, 0, 0.46, 0.025, 0.34);
+    piece(paper, root, 0.05, 0.5, 0.03, 0.2, 0.035, 0.27, 0, 0.3);
+  }
+}
+
+function addWallChairs(batches, materials, fixtures) {
+  const shell = batches.get(materials.shell);
+  const dark = batches.get(materials.black);
+  const chairs = fixtures.filter((item) => item.kind === "chair" && item.variant === "blue");
+  if (!chairs.length) return;
+  chairs.forEach((item) => {
+    const cx = (item.x + item.w / 2) * SCALE;
+    const cz = (item.y + item.h / 2) * SCALE;
+    // Local forward is -z, so a quarter turn makes the seat face into the room.
+    const root = rootAt(cx, cz, -Math.PI / 2);
+    piece(shell, root, 0, 0.43, -0.02, 0.44, 0.045, 0.42);
+    piece(shell, root, 0, 0.67, 0.21, 0.44, 0.4, 0.04, 0.16);
+    piece(dark, root, -0.14, 0.2, 0, 0.025, 0.4, 0.025);
+    piece(dark, root, 0.14, 0.2, 0, 0.025, 0.4, 0.025);
+  });
+  const minZ = Math.min.apply(null, chairs.map((c) => c.y));
+  const maxZ = Math.max.apply(null, chairs.map((c) => c.y + c.h));
+  const cx = (chairs[0].x + chairs[0].w / 2) * SCALE;
+  piece(dark, rootAt(cx, ((minZ + maxZ) / 2) * SCALE, 0), 0, 0.3, 0, 0.04, 0.04, (maxZ - minZ) * SCALE);
+}
+
+function addBackWall(scene, walls, cfg, materials, fixtures, tex) {
+  const group = walls.back;
+  const zWall = cfg.inner.minZ;
+  const find = (id) => fixtures.find((item) => item.id === id);
+  const box = (parent, material, x, y, z, w, h, d) => {
+    const mesh = new Mesh(new BoxGeometry(w, h, d), material);
+    mesh.position.set(x, y, z);
+    parent.add(mesh);
+    return mesh;
+  };
+
+  const soap = find("soap");
+  if (soap) {
+    const cx = (soap.x + soap.w / 2) * SCALE;
+    const z = zWall + 0.2;
+    box(scene, materials.cabinet, cx, 0.98, z, 0.98, 0.95, 0.34);
+    const face = new Mesh(new PlaneGeometry(0.9, 0.88), tex.soap);
+    face.position.set(cx, 0.98, z + 0.171);
+    scene.add(face);
+    box(scene, materials.black, cx, 0.5, z, 1.0, 0.06, 0.36);
+  }
+
+  const change = find("change");
+  if (change) {
+    const cx = (change.x + change.w / 2) * SCALE;
+    const z = zWall + 0.1;
+    box(scene, materials.frameGrey, cx, 1.02, z, 0.72, 0.98, 0.14);
+    const face = new Mesh(new PlaneGeometry(0.6, 0.86), tex.change);
+    face.position.set(cx, 1.02, z + 0.072);
+    scene.add(face);
+  }
+
+  const office = find("office");
+  if (office) {
+    const cx = (office.x + office.w / 2) * SCALE;
+    const z = zWall + 0.03;
+    box(group, materials.trimWhite, cx, 0.58, z, 0.98, 1.16, 0.05);
+    box(group, materials.doorWhite, cx, 0.57, z + 0.02, 0.86, 1.12, 0.04);
+    const knob = new Mesh(new SphereGeometry(0.03, 10, 8), materials.chrome);
+    knob.position.set(cx + 0.33, 0.52, z + 0.06);
+    group.add(knob);
+    box(group, materials.paper, cx, 0.9, z + 0.045, 0.14, 0.18, 0.005);
+  }
+
+  // Back door, black, left of the right wall dryer bank.
+  const doorX = 830 * SCALE;
+  box(group, materials.trimWhite, doorX, 0.58, zWall + 0.03, 0.74, 1.16, 0.05);
+  box(group, materials.black, doorX, 0.57, zWall + 0.055, 0.62, 1.12, 0.03);
+}
+
+function addFan(walls, cfg, materials, xUnits) {
+  const group = walls.back;
+  const x = xUnits * SCALE;
+  const z = cfg.inner.minZ;
+  const post = new Mesh(new BoxGeometry(0.07, 0.42, 0.04), materials.black);
+  post.position.set(x, 1.15 + 0.21, z + 0.03);
+  group.add(post);
+  const fan = new Group();
+  fan.position.set(x, 1.62, z + 0.34);
+  fan.rotation.x = 0.16;
+  const motor = new Mesh(new BoxGeometry(0.13, 0.13, 0.2), materials.black);
+  fan.add(motor);
+  const hub = new Mesh(new SphereGeometry(0.05, 10, 8), materials.black);
+  hub.position.z = 0.12;
+  fan.add(hub);
+  const ring = new Mesh(new TorusGeometry(0.24, 0.012, 6, 28), materials.black);
+  ring.position.z = 0.16;
+  fan.add(ring);
+  const disc = new Mesh(new CylinderGeometry(0.235, 0.235, 0.008, 24), materials.fanDisc);
+  disc.rotation.x = Math.PI / 2;
+  disc.position.z = 0.16;
+  fan.add(disc);
+  group.add(fan);
+  const arm = new Mesh(new BoxGeometry(0.04, 0.04, 0.34), materials.black);
+  arm.position.set(x, 1.62, z + 0.19);
+  group.add(arm);
+}
+
+function addTv(walls, cfg, materials, tex, yUnits) {
+  const group = walls.right;
+  const x = cfg.inner.maxX;
+  const z = yUnits * SCALE;
+  const post = new Mesh(new BoxGeometry(0.04, 0.5, 0.1), materials.black);
+  post.position.set(x - 0.03, 1.15 + 0.25, z);
+  group.add(post);
+  const tv = new Group();
+  tv.position.set(x - 0.16, 1.7, z);
+  tv.rotation.y = -Math.PI / 2 - 0.35;
+  const body = new Mesh(new BoxGeometry(1.0, 0.6, 0.045), materials.black);
+  tv.add(body);
+  const screen = new Mesh(new PlaneGeometry(0.94, 0.54), tex.tv);
+  screen.position.z = 0.025;
+  tv.add(screen);
+  group.add(tv);
+  const arm = new Mesh(new BoxGeometry(0.2, 0.05, 0.05), materials.black);
+  arm.position.set(x - 0.06, 1.7, z);
+  group.add(arm);
+}
+
+function addWindowPlant(walls, cfg, materials, xUnits) {
+  const group = walls.front;
+  const x = xUnits * SCALE;
+  const z = cfg.inner.maxZ - 0.2;
+  const top = cfg.frontHeight - 0.02;
+  const baseY = 1.12;
+  const pot = new Mesh(new CylinderGeometry(0.15, 0.1, 0.16, 14), materials.pot);
+  pot.position.set(x, baseY, z);
+  group.add(pot);
+  const leaves = [[0, 0.17, 0, 0.2], [0.12, 0.14, 0.05, 0.14], [-0.12, 0.15, -0.04, 0.15], [0.02, 0.13, 0.13, 0.13], [-0.03, 0.14, -0.13, 0.13]];
+  leaves.forEach((l) => {
+    const leaf = new Mesh(new SphereGeometry(l[3], 10, 8), materials.leaf);
+    leaf.position.set(x + l[0], baseY + l[1], z + l[2]);
+    group.add(leaf);
+  });
+  const vines = [[0.14, 0.4], [-0.14, 0.55], [0.05, 0.7], [-0.05, 0.32], [0.17, 0.62], [-0.17, 0.38], [0.0, 0.48]];
+  vines.forEach((v, i) => {
+    const vine = new Mesh(new BoxGeometry(0.035, v[1], 0.035), materials.leaf);
+    const ang = i * 0.9;
+    vine.position.set(x + v[0] * 0.9, baseY - 0.05 - v[1] / 2, z + Math.sin(ang) * 0.12);
+    group.add(vine);
+  });
+  [[-0.12, -0.08], [0.12, -0.08], [0, 0.12]].forEach((c) => {
+    const len = top - (baseY + 0.08);
+    const chain = new Mesh(new BoxGeometry(0.012, len, 0.012), materials.chrome);
+    chain.position.set(x + c[0] * 0.5, baseY + 0.08 + len / 2, z + c[1] * 0.5);
+    chain.rotation.z = -c[0] * 0.1;
+    group.add(chain);
+  });
+}
+
+export function addStoreDetails(scene, options) {
+  const cfg = options.room.config;
+  const walls = options.room.walls;
+  const machines = options.machines;
+  const fixtures = options.fixtures;
+  const floor = window.FLOOR.floor;
+  const materials = {
+    matEdge: std(0x15171a, 0.96, 0, 0.02),
+    matPad: std(0x2c2f33, 0.96, 0, 0.02),
+    black: std(0x15171a, 0.6, 0.1, 0.2),
+    leather: std(0x1b2947, 0.4, 0.04, 0.55),
+    tableWood: std(0x7a5233, 0.7, 0.02, 0.1),
+    paper: std(0xe3d3d0, 0.8, 0, 0.1),
+    shell: std(0x2f7fd0, 0.4, 0.02, 0.4),
+    cabinet: std(0xeeeeea, 0.45, 0.04, 0.2),
+    frameGrey: std(0x8f989f, 0.4, 0.6, 0.5),
+    trimWhite: std(0xf4f1ea, 0.5, 0.02, 0.1),
+    doorWhite: std(0xfbfaf6, 0.5, 0.02, 0.1),
+    chrome: std(0xdfe6ea, 0.2, 1, 0.9),
+    wallBlue: std(0x1a6ec2, 0.84, 0, 0.06),
+    pot: std(0xa0552f, 0.8, 0, 0.1),
+    leaf: std(0x3f8a3c, 0.75, 0, 0.1),
+    fanDisc: new MeshBasicMaterial({ color: 0x59606a, transparent: true, opacity: 0.28, depthWrite: false })
+  };
+  const tex = {
+    soap: new MeshStandardMaterial({
+      roughness: 0.5,
+      map: canvasMap(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = "#f2f2ee";
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#1a6ec2";
+        ctx.fillRect(0, 0, w, 40);
+        ctx.fillStyle = "#fff";
+        ctx.font = "700 26px Arial, Helvetica, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("SOAP CENTER", w / 2, 29);
+        const colors = ["#e45a4a", "#3d8fe0", "#f2c14e", "#5db26a", "#9a6fd0", "#ffffff"];
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 5; c++) {
+            ctx.fillStyle = colors[(r * 2 + c) % colors.length];
+            ctx.fillRect(14 + c * 46, 56 + r * 34, 36, 24);
+          }
+        }
+        ctx.fillStyle = "#cfd4d8";
+        ctx.fillRect(10, 200, w - 20, 40);
+        for (let c = 0; c < 8; c++) {
+          ctx.fillStyle = colors[c % colors.length];
+          ctx.fillRect(16 + c * 29, 208, 22, 24);
+        }
+      })
+    }),
+    change: new MeshStandardMaterial({
+      roughness: 0.5,
+      map: canvasMap(192, 280, (ctx, w, h) => {
+        ctx.fillStyle = "#17407a";
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#9ec4ec";
+        ctx.beginPath();
+        ctx.arc(w / 2, 100, 56, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#17407a";
+        ctx.font = "700 74px Arial, Helvetica, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("$", w / 2, 128);
+        ctx.fillStyle = "#fff";
+        ctx.font = "700 36px Arial, Helvetica, sans-serif";
+        ctx.fillText("CHANGE", w / 2, 220);
+      })
+    }),
+    tv: new MeshBasicMaterial({
+      toneMapped: false,
+      map: canvasMap(256, 144, (ctx, w, h) => {
+        const sky = ctx.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, "#7fa8d8");
+        sky.addColorStop(1, "#d7c3e2");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#4e7a45";
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        ctx.lineTo(0, 90);
+        ctx.quadraticCurveTo(80, 60, 150, 92);
+        ctx.quadraticCurveTo(210, 112, w, 84);
+        ctx.lineTo(w, h);
+        ctx.fill();
+        ctx.fillStyle = "#e9a8d0";
+        ctx.beginPath();
+        ctx.arc(120, 70, 26, 0, Math.PI * 2);
+        ctx.fill();
+      })
+    })
+  };
+
+  const batches = new Map();
+  [
+    materials.matEdge, materials.matPad, materials.black, materials.leather,
+    materials.tableWood, materials.paper, materials.shell
+  ].forEach((material) => batches.set(material, []));
+
+  // Machine rows, then the extra mats at doors and at the wall chairs.
+  const extra = [];
+  const entrance = fixtures.find((item) => item.id === "entrance");
+  if (entrance) extra.push({ x0: entrance.x - 8, x1: entrance.x + entrance.w + 8, z0: floor.y + floor.h - 78, z1: floor.y + floor.h - 12 });
+  const office = fixtures.find((item) => item.id === "office");
+  if (office) extra.push({ x0: office.x + 6, x1: office.x + office.w - 6, z0: office.y + office.h + 8, z1: office.y + office.h + 70 });
+  const wallChairs = fixtures.filter((item) => item.kind === "chair" && item.variant === "blue");
+  if (wallChairs.length) {
+    const b = bounds(wallChairs);
+    extra.push({ x0: b.x1 + 6, x1: b.x1 + 86, z0: b.z0 - 4, z1: b.z1 + 4 });
+  }
+  addMats(batches, materials, runnerMats(machines, floor, extra));
+  addIslandBlack(batches, materials, machines);
+  addArmchairs(batches, materials, fixtures);
+  addWallChairs(batches, materials, fixtures);
+  const made = commit(scene, batches);
+
+  addBackWall(scene, walls, cfg, materials, fixtures, tex);
+  addFan(walls, cfg, materials, 108);
+  addFan(walls, cfg, materials, 770);
+  addTv(walls, cfg, materials, tex, 1032);
+  addWindowPlant(walls, cfg, materials, 872);
+
+  return { meshes: made };
+}

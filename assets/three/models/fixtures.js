@@ -10,10 +10,13 @@ import { SCALE } from "../storeMath.js";
 
 const identity = new Quaternion();
 
-export function addFixtures(scene, fixtures, materials) {
+export function addFixtures(scene, fixtures, materials, options) {
+  const detailed = !!(options && options.detailed);
   const meshes = [];
   const floor = window.FLOOR.floor;
   fixtures.forEach((item) => {
+    // The detailed store pass draws these from the photos instead.
+    if (detailed && (item.kind === "box" || item.kind === "chair" || item.kind === "table")) return;
     if (item.kind === "box") meshes.push(boxFixture(scene, item, materials));
     else if (item.kind === "counter") meshes.push.apply(meshes, counterFixture(scene, item, materials));
     else if (item.kind === "chair") meshes.push(chairFixture(scene, item, materials));

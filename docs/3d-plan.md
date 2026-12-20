@@ -280,3 +280,24 @@ Replacing the flat SVG, editing FasCard credentials, adding a Vercel build, or c
 - Quality tiers: high animates every frame, medium animates at about 30 fps, low and reduced motion show a still frame.
 - Test a tier with `?tier=high`, `?tier=medium`, or `?tier=low` on machines.html.
 - Not yet measured on a real phone. Check frame rate there.
+
+## Store details from the owner's photos
+
+Drawn in `assets/three/models/details.js` (customerView only), using the plan coordinates:
+
+- Washers 1 to 4 are white enamel. Every other washer is stainless (`isSteel` in storeMath.js).
+- Black runner mats in front of every machine row, one per aisle, plus mats at the entrance, the office door, and the wall chairs.
+- Black skirt under both islands, a black bulkhead strip in the gap between the two back to back rows, and one black post at the left end of the middle island.
+- Two navy leather armchairs turned toward a rustic wooden side table with a book. Four molded blue chairs on a black rail along the left wall.
+- Back wall: Soap Center cabinet, Change machine, white office door, black door left of the right wall dryers.
+- Wall TV on the right wall near the front window, two wall fans on the back wall, hanging plant in the right front window pane.
+
+### Needs owner check
+
+- Black "bulkheads": built as the strip between back to back rows plus the end post. Tell me if you meant something else.
+- A second black post (photos show one near the counter end, back of the room).
+- Black door width and exact spot (squeezed between washer 18 and the dryers).
+- Fan spots (above Soap Center and above washer 18) and the TV spot (above dryer 15).
+- The small table between the two pairs of blue wall chairs is not drawn.
+- Windows above washers 15 to 18, the wall AC units, and the neon sign are not drawn.
+- The cutaway walls are low, so the TV and fans sit on short black brackets above the wall top.

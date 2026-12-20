@@ -7,8 +7,8 @@ const look = new Vector3();
 
 export function isSteel(machine) {
   if (machine.type !== "washer") return false;
-  if (machine.brand === "Wascomat") return true;
-  return machine.brand === "Speed Queen" && machine.sizeLb >= 40;
+  // Washers 1 to 4 on the front island are white. Every other washer is stainless.
+  return machine.paintedNumber > 4;
 }
 
 export function cabinetHeight(machine) {

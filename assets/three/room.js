@@ -443,6 +443,7 @@ export function addRoom(scene, options) {
 
   return {
     config: cfg,
+    walls: { back: back.group, left: left.group, right: right.group, front: front.group },
     update,
     dispose() {
       owned.forEach((mesh) => {
