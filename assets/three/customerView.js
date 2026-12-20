@@ -86,7 +86,7 @@ export function start(cap, loadMs, options) {
   const stacks = addStackedDryers(scene, grouped.pairs, materials);
   const singles = addSingleDryers(scene, grouped.singles, materials);
   const fixtureMeshes = addFixtures(scene, fixtures, materials, { detailed: true });
-  addStoreDetails(scene, { room, machines, fixtures });
+  addStoreDetails(scene, { room, machines, fixtures, quality, onAsset: () => queue() });
   addDryerShadows(scene, grouped.pairs, materials);
   [washers, stacks, singles].forEach((set) => {
     if (set.tick && set.running) fxSets.push(set);

@@ -26,9 +26,12 @@ const scl = new Vector3();
 const SIDE_HEIGHT = 1.15;
 const WAINSCOT = 0.46;
 const TRIM = 0.04;
-const FRONT_HEIGHT = 1.85;
-const SILL = 0.16;
-const GLASS_TOP = 1.52;
+const FRONT_HEIGHT = 2.4;
+const SILL = 0.4;
+const GLASS_TOP = 1.75;
+// Window layout read off the owner's photo, as fractions of the storefront width,
+// from the low x end: big window, thin mullion, middle window, wide pier, small window.
+const PANE_FRACTIONS = [[0, 0.3947], [0.4079, 0.6684], [0.7434, 1]];
 
 export function roomConfig() {
   const src = window.FLOOR;
@@ -66,6 +69,10 @@ export function roomConfig() {
       z: windows.y * SCALE,
       depth: windows.h * SCALE
     } : null,
+    panes: windows ? PANE_FRACTIONS.map((f) => ({
+      x0: windows.x * SCALE + f[0] * windows.w * SCALE,
+      x1: windows.x * SCALE + f[1] * windows.w * SCALE
+    })) : [],
     door: door ? {
       x0: door.x * SCALE,
       x1: (door.x + door.w) * SCALE
@@ -375,18 +382,34 @@ export function addRoom(scene, options) {
   }
 
   if (windows) {
-    const glassW = windows.x1 - windows.x0;
     const glassH = cfg.glassTop - cfg.sill;
-    const glass = new Mesh(new PlaneGeometry(glassW, glassH), mats.glass);
-    glass.position.set((windows.x0 + windows.x1) / 2, cfg.sill + glassH / 2, wallZ);
-    front.group.add(glass);
-    owned.push(glass);
-    pushBox(front.frame, (windows.x0 + windows.x1) / 2, cfg.sill / 2, wallZ, glassW, cfg.sill, thick);
-    pushBox(front.frame, windows.x0, (cfg.sill + cfg.glassTop) / 2, wallZ, 0.05, glassH, thick);
-    pushBox(front.frame, windows.x1, (cfg.sill + cfg.glassTop) / 2, wallZ, 0.05, glassH, thick);
-    const bay = 0.92;
-    for (let x = windows.x0 + bay; x < windows.x1 - 0.2; x += bay) {
-      pushBox(front.frame, x, (cfg.sill + cfg.glassTop) / 2, wallZ, 0.035, glassH, thick * 0.7);
+    const span = windows.x1 - windows.x0;
+    const midX = (windows.x0 + windows.x1) / 2;
+    const woodH = cfg.sill - 0.04;
+    pushBox(front.wood, midX, woodH / 2, wallZ, span, woodH, thick);
+    // Black ledge under the glass, sticking out a little into the room.
+    pushBox(front.frame, midX, cfg.sill - 0.02, wallZ - 0.05, span, 0.04, thick + 0.1);
+    // Blue banner wall above the glass, with a white cap.
+    const bannerH = cfg.frontHeight - cfg.glassTop - TRIM;
+    pushBox(front.blue, midX, cfg.glassTop + bannerH / 2, wallZ, span, bannerH, thick);
+    pushBox(front.trim, midX, cfg.frontHeight - TRIM / 2, wallZ, span, TRIM, thick);
+    cfg.panes.forEach((pane) => {
+      const glassW = pane.x1 - pane.x0;
+      const glass = new Mesh(new PlaneGeometry(glassW, glassH), mats.glass);
+      glass.position.set((pane.x0 + pane.x1) / 2, cfg.sill + glassH / 2, wallZ);
+      front.group.add(glass);
+      owned.push(glass);
+      [pane.x0, pane.x1].forEach((edge) => {
+        pushBox(front.trim, edge, (cfg.sill + cfg.glassTop) / 2, wallZ, 0.05, glassH, thick);
+      });
+      pushBox(front.trim, (pane.x0 + pane.x1) / 2, cfg.glassTop + 0.02, wallZ, glassW, 0.05, thick);
+    });
+    // Piers between the windows: thin mullion, then the wide white pier.
+    for (let i = 0; i < cfg.panes.length - 1; i++) {
+      const gapX0 = cfg.panes[i].x1;
+      const gapX1 = cfg.panes[i + 1].x0;
+      const wide = gapX1 - gapX0 > 0.3;
+      pushBox(front.trim, (gapX0 + gapX1) / 2, (cfg.glassTop - cfg.sill) / 2 + cfg.sill, wallZ, gapX1 - gapX0, cfg.glassTop - cfg.sill, wide ? thick : thick * 0.7);
     }
   }
 

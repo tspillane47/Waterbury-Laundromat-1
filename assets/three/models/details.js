@@ -13,7 +13,9 @@ import {
   Matrix4,
   Quaternion,
   Vector3,
-  Euler
+  Euler,
+  DoubleSide,
+  CircleGeometry
 } from "../../vendor/three.min.js";
 import { SCALE, cabinetHeight } from "../storeMath.js";
 import { unitBox } from "./geos.js";
@@ -166,15 +168,20 @@ function addIslandBlack(batches, materials, machines) {
     ) + 0.035;
     piece(black, rootAt(((b.x0 + b.x1) / 2) * SCALE, ((bb.z1 + fb.z0) / 2) * SCALE, 0), 0, top / 2, 0, w, top, gap * SCALE);
   });
-  // Black square post at the left end of the middle island, seen in several photos.
-  const mid = machines.filter((m) => m.row === "middle-island");
-  if (mid.length) {
-    const b = bounds(mid);
-    const back = mid.filter((m) => m.facing === "back");
-    const front = mid.filter((m) => m.facing === "front");
+  // Black pipe covers: a square post at the left end of each island, with a low
+  // black casing wrapped around the end of the machines (photos of the front island).
+  ["front-island", "middle-island"].forEach((row) => {
+    const set = machines.filter((m) => m.row === row);
+    if (!set.length) return;
+    const b = bounds(set);
+    const back = set.filter((m) => m.facing === "back");
+    const front = set.filter((m) => m.facing === "front");
     const zMid = back.length && front.length ? (bounds(back).z1 + bounds(front).z0) / 2 : (b.z0 + b.z1) / 2;
-    piece(black, rootAt((b.x0 - 22) * SCALE, zMid * SCALE, 0), 0, 0.65, 0, 0.28, 1.3, 0.28);
-  }
+    const top = Math.min.apply(null, set.map(cabinetHeight)) - 0.12;
+    const depth = (b.z1 - b.z0) * SCALE;
+    piece(black, rootAt((b.x0 - 15) * SCALE, ((b.z0 + b.z1) / 2) * SCALE, 0), 0, top / 2, 0, 0.3, top, depth + 0.06);
+    piece(black, rootAt((b.x0 - 15) * SCALE, zMid * SCALE, 0), 0, 0.75, 0, 0.3, 1.5, 0.3);
+  });
 }
 
 function addArmchairs(batches, materials, fixtures) {
@@ -332,6 +339,164 @@ function addTv(walls, cfg, materials, tex, yUnits) {
   group.add(arm);
 }
 
+
+function loadTexture(url, onLoad) {
+  const image = new Image();
+  const map = new CanvasTexture(image);
+  map.colorSpace = SRGBColorSpace;
+  image.onload = () => {
+    map.needsUpdate = true;
+    if (onLoad) onLoad();
+  };
+  image.src = url;
+  return map;
+}
+
+function bubble(ctx, x, y, r) {
+  ctx.lineWidth = Math.max(2, r * 0.12);
+  ctx.strokeStyle = "rgba(235,245,255,0.9)";
+  ctx.fillStyle = "rgba(190,220,255,0.18)";
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.66, Math.PI * 1.05, Math.PI * 1.7);
+  ctx.stroke();
+}
+
+function bannerTexture(w, h) {
+  return canvasMap(w, h, (ctx) => {
+    ctx.fillStyle = "#1a6ec2";
+    ctx.fillRect(0, 0, w, h);
+    // Drawn as seen from inside, so the left edge is the street-left (high x) end.
+    [[0.06, 0.62, 0.28], [0.1, 0.35, 0.16], [0.16, 0.7, 0.2], [0.03, 0.3, 0.1]].forEach((b) => bubble(ctx, b[0] * w, b[1] * h, b[2] * h * 0.5));
+    [[0.76, 0.35, 0.5], [0.84, 0.6, 0.6], [0.92, 0.3, 0.42], [0.97, 0.72, 0.36], [0.69, 0.7, 0.3], [0.8, 0.15, 0.2], [0.9, 0.9, 0.26]].forEach((b) => bubble(ctx, b[0] * w, b[1] * h, b[2] * h * 0.5));
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.font = "italic 700 " + Math.round(h * 0.62) + "px 'Snell Roundhand','Brush Script MT','Segoe Script',cursive";
+    ctx.strokeStyle = "#78aef0";
+    ctx.lineWidth = h * 0.11;
+    ctx.strokeText("Waterbury", w * 0.33, h * 0.42);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText("Waterbury", w * 0.33, h * 0.42);
+    ctx.font = "italic 600 " + Math.round(h * 0.26) + "px 'Snell Roundhand','Brush Script MT','Segoe Script',cursive";
+    ctx.strokeStyle = "#78aef0";
+    ctx.lineWidth = h * 0.06;
+    ctx.strokeText("laundromat", w * 0.36, h * 0.8);
+    ctx.fillText("laundromat", w * 0.36, h * 0.8);
+  });
+}
+
+function decalTexture(lines, width, height, font) {
+  return canvasMap(width, height, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = font;
+    lines.forEach((line, i) => ctx.fillText(line, w / 2, (h * (i + 1)) / (lines.length + 1)));
+  });
+}
+
+function neonTexture() {
+  return canvasMap(512, 200, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "rgba(150,220,255,0.95)";
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#ffffff";
+    ctx.font = "700 62px Arial, Helvetica, sans-serif";
+    ctx.fillText("WATERBURY", w / 2, 52);
+    ctx.font = "italic 700 64px 'Snell Roundhand','Brush Script MT','Segoe Script',cursive";
+    ctx.fillText("laundromat", w / 2, 118);
+    ctx.font = "italic 600 32px 'Snell Roundhand','Brush Script MT','Segoe Script',cursive";
+    ctx.fillText("Stay Fresh", w * 0.62, 170);
+  });
+}
+
+function addFrontArt(walls, cfg, materials, tex) {
+  const group = walls.front;
+  const zIn = cfg.inner.maxZ;
+  const windows = cfg.windows;
+  if (!windows) return;
+  const span = windows.x1 - windows.x0;
+  const midX = (windows.x0 + windows.x1) / 2;
+  // Painted banner above the windows. The plane faces the room, so turn it around.
+  const bannerH = cfg.frontHeight - cfg.glassTop - 0.04;
+  const banner = new Mesh(new PlaneGeometry(span, bannerH), tex.banner);
+  banner.rotation.y = Math.PI;
+  banner.position.set(midX, cfg.glassTop + bannerH / 2, zIn - 0.004);
+  group.add(banner);
+
+  const panes = cfg.panes;
+  const glassZ = zIn + (cfg.thickness || 0.18) / 2;
+  const glassMid = (cfg.sill + cfg.glassTop) / 2;
+  // Blue LED strips around each window.
+  panes.forEach((pane) => {
+    const w = pane.x1 - pane.x0;
+    const h = cfg.glassTop - cfg.sill;
+    const z = glassZ - 0.045;
+    [[(pane.x0 + pane.x1) / 2, cfg.sill + 0.03, w, 0.025], [(pane.x0 + pane.x1) / 2, cfg.glassTop - 0.03, w, 0.025]].forEach((bar) => {
+      const m = new Mesh(new BoxGeometry(bar[2], bar[3], 0.02), materials.led);
+      m.position.set(bar[0], bar[1], z);
+      group.add(m);
+    });
+    [pane.x0 + 0.03, pane.x1 - 0.03].forEach((x) => {
+      const m = new Mesh(new BoxGeometry(0.025, h - 0.06, 0.02), materials.led);
+      m.position.set(x, glassMid, z);
+      group.add(m);
+    });
+  });
+
+  // Window lettering, painted on the glass. It reads backwards from inside.
+  const small = panes[panes.length - 1];
+  const middle = panes[1];
+  const mark = (pane, texture, w, h, y) => {
+    const m = new Mesh(new PlaneGeometry(w, h), texture);
+    m.position.set((pane.x0 + pane.x1) / 2, y, glassZ - 0.02);
+    group.add(m);
+  };
+  mark(small, tex.selfServe, 1.5, 0.5, glassMid + 0.28);
+  mark(middle, tex.washDry, 1.6, 0.6, glassMid + 0.28);
+
+  // Neon sign hanging in the big window on two chains.
+  const big = panes[0];
+  const sx = (big.x0 + big.x1) / 2 + 0.2;
+  const sy = glassMid - 0.1;
+  const sz = zIn - 0.28;
+  const plate = new Mesh(new PlaneGeometry(1.7, 0.66), materials.acrylic);
+  plate.position.set(sx, sy, sz);
+  group.add(plate);
+  const neon = new Mesh(new PlaneGeometry(1.64, 0.64), tex.neon);
+  neon.position.set(sx, sy, sz - 0.004);
+  group.add(neon);
+  const apex = [sx, cfg.glassTop - 0.03, sz];
+  [-0.82, 0.82].forEach((dx) => {
+    const from = [sx + dx, sy + 0.33, sz];
+    const dxx = apex[0] - from[0];
+    const dyy = apex[1] - from[1];
+    const len = Math.hypot(dxx, dyy);
+    const chain = new Mesh(new BoxGeometry(0.012, len, 0.012), materials.chrome);
+    chain.position.set((apex[0] + from[0]) / 2, (apex[1] + from[1]) / 2, sz);
+    chain.rotation.z = Math.atan2(dxx, dyy) * -1;
+    group.add(chain);
+  });
+}
+
+function addWallLogo(walls, cfg, fixtures, tex) {
+  const chairs = fixtures.filter((item) => item.kind === "chair" && item.variant === "blue");
+  if (!chairs.length) return;
+  const zc = ((Math.min.apply(null, chairs.map((c) => c.y)) + Math.max.apply(null, chairs.map((c) => c.y + c.h))) / 2) * SCALE;
+  const logo = new Mesh(new PlaneGeometry(1.08, 1.08 * 287 / 512), tex.logo);
+  logo.rotation.y = Math.PI / 2;
+  logo.position.set(cfg.inner.minX + 0.004, 0.82, zc);
+  walls.left.add(logo);
+}
+
 function addWindowPlant(walls, cfg, materials, xUnits) {
   const group = walls.front;
   const x = xUnits * SCALE;
@@ -363,6 +528,63 @@ function addWindowPlant(walls, cfg, materials, xUnits) {
   });
 }
 
+// Overhead light without showing any fixtures: soft elongated pools of light on the
+// floor where ceiling strips would sit, and a little shade along the walls so the
+// room reads as deep. Flat decals only, so it is cheap on every quality tier.
+function addOverheadLight(scene, cfg, quality) {
+  const inner = cfg.inner;
+  const w = inner.maxX - inner.minX;
+  const d = inner.maxZ - inner.minZ;
+  const glow = canvasMap(128, 128, (ctx) => {
+    const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+    g.addColorStop(0, "rgba(255,244,222,1)");
+    g.addColorStop(0.55, "rgba(255,244,222,0.45)");
+    g.addColorStop(1, "rgba(255,244,222,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+  });
+  const poolMat = new MeshBasicMaterial({
+    map: glow, transparent: true, opacity: 0.2, depthWrite: false, toneMapped: false
+  });
+  const cols = quality === "low" ? [0.25, 0.75] : [0.14, 0.38, 0.62, 0.86];
+  const rows = quality === "low" ? [0.3, 0.7] : [0.14, 0.38, 0.62, 0.86];
+  const geo = new CircleGeometry(1, 20);
+  const count = cols.length * rows.length;
+  const mesh = createInstances(geo, poolMat, count);
+  mesh.renderOrder = 0;
+  const flat = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
+  let i = 0;
+  cols.forEach((cx) => {
+    rows.forEach((cz) => {
+      local.compose(vec.set(inner.minX + w * cx, 0.0072, inner.minZ + d * cz), flat, sv.set(w * 0.1, d * 0.1, 1));
+      mesh.setMatrixAt(i++, local);
+    });
+  });
+  flush(mesh);
+  scene.add(mesh);
+
+  const shade = canvasMap(8, 64, (ctx, cw, ch) => {
+    const g = ctx.createLinearGradient(0, 0, 0, ch);
+    g.addColorStop(0, "rgba(0,0,0,0.42)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, cw, ch);
+  });
+  const shadeMat = new MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false, toneMapped: false });
+  const depth = 1.4;
+  [
+    [(inner.minX + inner.maxX) / 2, inner.minZ + depth / 2, w, 0],
+    [(inner.minX + inner.maxX) / 2, inner.maxZ - depth / 2, w, Math.PI],
+    [inner.minX + depth / 2, (inner.minZ + inner.maxZ) / 2, d, Math.PI / 2],
+    [inner.maxX - depth / 2, (inner.minZ + inner.maxZ) / 2, d, -Math.PI / 2]
+  ].forEach((edge) => {
+    const m = new Mesh(new PlaneGeometry(edge[2], depth), shadeMat);
+    m.rotation.set(-Math.PI / 2, 0, edge[3]);
+    m.position.set(edge[0], 0.0071, edge[1]);
+    scene.add(m);
+  });
+}
+
 export function addStoreDetails(scene, options) {
   const cfg = options.room.config;
   const walls = options.room.walls;
@@ -385,9 +607,17 @@ export function addStoreDetails(scene, options) {
     wallBlue: std(0x1a6ec2, 0.84, 0, 0.06),
     pot: std(0xa0552f, 0.8, 0, 0.1),
     leaf: std(0x3f8a3c, 0.75, 0, 0.1),
+    led: new MeshBasicMaterial({ color: 0x6fdcff, toneMapped: false }),
+    acrylic: new MeshBasicMaterial({ color: 0xcfe6f4, transparent: true, opacity: 0.12, depthWrite: false, side: DoubleSide }),
     fanDisc: new MeshBasicMaterial({ color: 0x59606a, transparent: true, opacity: 0.28, depthWrite: false })
   };
+  const glassText = (map) => new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, side: DoubleSide, opacity: 0.92 });
   const tex = {
+    banner: new MeshStandardMaterial({ roughness: 0.84, map: bannerTexture(2048, 162) }),
+    selfServe: glassText(decalTexture(["SELF-SERVE", "LAUNDROMAT"], 512, 170, "700 64px Arial, Helvetica, sans-serif")),
+    washDry: glassText(decalTexture(["WASH, DRY", "& FOLD SERVICE"], 512, 190, "700 64px Arial, Helvetica, sans-serif")),
+    neon: new MeshBasicMaterial({ map: neonTexture(), transparent: true, depthWrite: false, toneMapped: false, side: DoubleSide }),
+    logo: new MeshStandardMaterial({ roughness: 0.84, map: loadTexture(new URL("../art/wall-logo.jpg", import.meta.url).href, options.onAsset) }),
     soap: new MeshStandardMaterial({
       roughness: 0.5,
       map: canvasMap(256, 256, (ctx, w, h) => {
@@ -479,11 +709,14 @@ export function addStoreDetails(scene, options) {
   addWallChairs(batches, materials, fixtures);
   const made = commit(scene, batches);
 
+  addOverheadLight(scene, cfg, options.quality);
   addBackWall(scene, walls, cfg, materials, fixtures, tex);
   addFan(walls, cfg, materials, 108);
   addFan(walls, cfg, materials, 770);
   addTv(walls, cfg, materials, tex, 1032);
   addWindowPlant(walls, cfg, materials, 872);
+  addFrontArt(walls, cfg, materials, tex);
+  addWallLogo(walls, cfg, fixtures, tex);
 
   return { meshes: made };
 }

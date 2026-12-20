@@ -301,3 +301,7 @@ Drawn in `assets/three/models/details.js` (customerView only), using the plan co
 - The small table between the two pairs of blue wall chairs is not drawn.
 - Windows above washers 15 to 18, the wall AC units, and the neon sign are not drawn.
 - The cutaway walls are low, so the TV and fans sit on short black brackets above the wall top.
+
+### Overhead light
+
+Soft light pools on the floor where ceiling strips would be, and gentle shade along the walls, in `addOverheadLight` (details.js). Flat decals only, no fixtures drawn. Fewer pools on the low tier.
