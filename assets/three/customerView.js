@@ -411,6 +411,8 @@ export function start(cap, loadMs, options) {
         return;
       }
       focus(id, false);
+      // A tap from the top view also eases into the 3D tilt, without zooming in.
+      if (rig.pose().mode === "top") rig.tilt();
       if (options.onPick) options.onPick(id);
     },
     onHint() {
@@ -424,6 +426,7 @@ export function start(cap, loadMs, options) {
     const onClick = () => {
       if (dead) return;
       const name = button.getAttribute("data-camera");
+      if (name === "tilt") rig.tilt();
       if (name === "top") rig.topView();
       if (name === "reset") rig.reset();
     };

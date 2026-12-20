@@ -256,6 +256,7 @@ export function createCameraRig(camera, dom, options) {
     update,
     resize,
     topView: goTop,
+    tilt: beginTilt,
     reset: goTop,
     focus,
     dispose() {
