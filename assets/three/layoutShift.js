@@ -14,9 +14,16 @@ export function layoutFrontShift() {
   return Math.max(0, Math.min(LAYOUT_FRONT_SHIFT_MAX, Math.round(value)));
 }
 
+// The two machine islands sit this much closer to the street than the rest, to
+// match the real gap between the first row and the front armchairs.
+export const ISLAND_EXTRA_SHIFT = 70;
+
 export function shiftMachines(list) {
   const shift = layoutFrontShift();
-  return (list || []).map((machine) => Object.assign({}, machine, { y: machine.y + shift }));
+  return (list || []).map((machine) => {
+    const island = machine.row === "front-island" || machine.row === "middle-island";
+    return Object.assign({}, machine, { y: machine.y + shift + (island ? ISLAND_EXTRA_SHIFT : 0) });
+  });
 }
 
 // Soap, change, and the office sit on the back wall, so they move with that wall.
