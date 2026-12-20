@@ -20,6 +20,7 @@ import {
 import { SCALE, cabinetHeight } from "../storeMath.js";
 import { unitBox } from "./geos.js";
 import { createInstances, flush } from "./instanceUtil.js";
+import { addProps } from "./props.js";
 
 // Real store details taken from the owner's photos: black runner mats, the black
 // bulkhead strips and posts on the islands, navy leather armchairs with a wooden
@@ -219,25 +220,56 @@ function addArmchairs(batches, materials, fixtures) {
   }
 }
 
-function addWallChairs(batches, materials, fixtures) {
+// Four molded seats on one black beam: two seats, a small built-in platform, two
+// seats. Seats sit against the left wall and face into the room.
+function addWallChairs(batches, materials, fixtures, cfg) {
   const shell = batches.get(materials.shell);
+  const light = batches.get(materials.shellLight);
   const dark = batches.get(materials.black);
-  const chairs = fixtures.filter((item) => item.kind === "chair" && item.variant === "blue");
+  const chairs = fixtures.filter((item) => item.kind === "chair" && item.variant === "blue")
+    .sort((a, b) => a.y - b.y);
   if (!chairs.length) return;
-  chairs.forEach((item) => {
-    const cx = (item.x + item.w / 2) * SCALE;
-    const cz = (item.y + item.h / 2) * SCALE;
+  const x = cfg.inner.minX + 0.3;
+  const zs = chairs.map((item) => (item.y + item.h / 2) * SCALE);
+  const mid = chairs.length > 3 ? (zs[1] + zs[2]) / 2 : null;
+  zs.forEach((cz) => {
     // Local forward is -z, so a quarter turn makes the seat face into the room.
-    const root = rootAt(cx, cz, -Math.PI / 2);
-    piece(shell, root, 0, 0.43, -0.02, 0.44, 0.045, 0.42);
-    piece(shell, root, 0, 0.67, 0.21, 0.44, 0.4, 0.04, 0.16);
-    piece(dark, root, -0.14, 0.2, 0, 0.025, 0.4, 0.025);
-    piece(dark, root, 0.14, 0.2, 0, 0.025, 0.4, 0.025);
+    const root = rootAt(x, cz, -Math.PI / 2);
+    piece(shell, root, 0, 0.43, -0.02, 0.44, 0.04, 0.42, 0.03);
+    piece(shell, root, -0.215, 0.46, -0.02, 0.03, 0.07, 0.4);
+    piece(shell, root, 0.215, 0.46, -0.02, 0.03, 0.07, 0.4);
+    piece(shell, root, 0, 0.41, 0.21, 0.4, 0.07, 0.05);
+    piece(shell, root, 0, 0.62, 0.225, 0.44, 0.33, 0.035, 0.2);
+    piece(shell, root, -0.2, 0.64, 0.205, 0.05, 0.3, 0.05, 0.18);
+    piece(shell, root, 0.2, 0.64, 0.205, 0.05, 0.3, 0.05, 0.18);
+    piece(shell, root, 0, 0.8, 0.2, 0.42, 0.04, 0.05, 0.24);
+    piece(dark, root, 0, 0.37, -0.02, 0.2, 0.03, 0.26);
   });
-  const minZ = Math.min.apply(null, chairs.map((c) => c.y));
-  const maxZ = Math.max.apply(null, chairs.map((c) => c.y + c.h));
-  const cx = (chairs[0].x + chairs[0].w / 2) * SCALE;
-  piece(dark, rootAt(cx, ((minZ + maxZ) / 2) * SCALE, 0), 0, 0.3, 0, 0.04, 0.04, (maxZ - minZ) * SCALE);
+  const z0 = zs[0] - 0.28;
+  const z1 = zs[zs.length - 1] + 0.28;
+  const beam = rootAt(x, (z0 + z1) / 2, -Math.PI / 2);
+  piece(dark, beam, 0, 0.33, 0.03, z1 - z0, 0.05, 0.06);
+  piece(dark, beam, 0, 0.33, -0.12, z1 - z0, 0.025, 0.03);
+  // Platform between the middle seats: pale blue, with a raised lip and two grooves.
+  if (mid !== null) {
+    const root = rootAt(x, mid, -Math.PI / 2);
+    piece(light, root, 0, 0.45, -0.02, 0.5, 0.04, 0.42);
+    piece(light, root, 0, 0.48, -0.225, 0.5, 0.025, 0.025);
+    piece(light, root, 0, 0.48, 0.185, 0.5, 0.025, 0.025);
+    piece(light, root, -0.245, 0.48, -0.02, 0.025, 0.025, 0.4);
+    piece(light, root, 0.245, 0.48, -0.02, 0.025, 0.025, 0.4);
+    piece(light, root, 0, 0.5, 0.0, 0.46, 0.006, 0.01);
+    piece(light, root, 0, 0.5, -0.12, 0.46, 0.006, 0.01);
+    piece(dark, root, 0, 0.4, -0.02, 0.3, 0.03, 0.3);
+  }
+  // Legs under each seat group and the platform, splayed front and back, with feet.
+  const stations = zs.map((cz, i) => cz).concat(mid !== null ? [mid] : []);
+  stations.forEach((sz) => {
+    const root = rootAt(x, sz, -Math.PI / 2);
+    piece(dark, root, 0, 0.17, -0.17, 0.03, 0.4, 0.03, -0.12);
+    piece(dark, root, 0, 0.17, 0.2, 0.03, 0.4, 0.03, 0.1);
+    piece(dark, root, 0, 0.012, -0.0, 0.05, 0.024, 0.5);
+  });
 }
 
 function addBackWall(scene, walls, cfg, materials, fixtures, tex) {
@@ -585,6 +617,41 @@ function addOverheadLight(scene, cfg, quality) {
   });
 }
 
+// Where the loose props go, in diagram units. The tables sit at the right ends of
+// the two washer islands, long side facing the dryers.
+function propLayout(machines, fixtures) {
+  const islandEnd = (row) => {
+    const list = machines.filter((m) => m.row === row);
+    if (!list.length) return null;
+    return {
+      x: Math.max.apply(null, list.map((m) => m.x + m.w)),
+      z: (Math.min.apply(null, list.map((m) => m.y)) + Math.max.apply(null, list.map((m) => m.y + m.h))) / 2
+    };
+  };
+  const tables = [];
+  ["middle-island", "front-island"].forEach((row) => {
+    const end = islandEnd(row);
+    if (end) tables.push([end.x + 52, end.z]);
+  });
+  const chairs = fixtures.filter((item) => item.kind === "chair" && item.variant === "blue");
+  const top = chairs.length ? Math.min.apply(null, chairs.map((c) => c.y)) : 730;
+  const bottom = chairs.length ? Math.max.apply(null, chairs.map((c) => c.y + c.h)) : 1010;
+  return {
+    acFront: bottom + 30,
+    acBack: top - 120,
+    lostZ: top - 140,
+    broomZ: top - 54,
+    standZ: bottom + 42,
+    tables,
+    carts: [
+      [712, 1082, 0.02, true],
+      [792, 1084, -0.03, false],
+      [262, 790, Math.PI / 2 + 0.12, false],
+      [252, 414, Math.PI / 2 - 0.18, true]
+    ]
+  };
+}
+
 export function addStoreDetails(scene, options) {
   const cfg = options.room.config;
   const walls = options.room.walls;
@@ -599,6 +666,7 @@ export function addStoreDetails(scene, options) {
     tableWood: std(0x7a5233, 0.7, 0.02, 0.1),
     paper: std(0xe3d3d0, 0.8, 0, 0.1),
     shell: std(0x2f7fd0, 0.4, 0.02, 0.4),
+    shellLight: std(0x66b4ec, 0.45, 0.02, 0.35),
     cabinet: std(0xeeeeea, 0.45, 0.04, 0.2),
     frameGrey: std(0x8f989f, 0.4, 0.6, 0.5),
     trimWhite: std(0xf4f1ea, 0.5, 0.02, 0.1),
@@ -689,7 +757,7 @@ export function addStoreDetails(scene, options) {
   const batches = new Map();
   [
     materials.matEdge, materials.matPad, materials.black, materials.leather,
-    materials.tableWood, materials.paper, materials.shell
+    materials.tableWood, materials.paper, materials.shell, materials.shellLight
   ].forEach((material) => batches.set(material, []));
 
   // Machine rows, then the extra mats at doors and at the wall chairs.
@@ -706,7 +774,7 @@ export function addStoreDetails(scene, options) {
   addMats(batches, materials, runnerMats(machines, floor, extra));
   addIslandBlack(batches, materials, machines);
   addArmchairs(batches, materials, fixtures);
-  addWallChairs(batches, materials, fixtures);
+  addWallChairs(batches, materials, fixtures, cfg);
   const made = commit(scene, batches);
 
   addOverheadLight(scene, cfg, options.quality);
@@ -717,6 +785,7 @@ export function addStoreDetails(scene, options) {
   addWindowPlant(walls, cfg, materials, 872);
   addFrontArt(walls, cfg, materials, tex);
   addWallLogo(walls, cfg, fixtures, tex);
+  const props = addProps(scene, { room: options.room, layout: propLayout(machines, fixtures) });
 
-  return { meshes: made };
+  return { meshes: made.concat(props) };
 }

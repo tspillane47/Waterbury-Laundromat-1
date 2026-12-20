@@ -312,3 +312,12 @@ Soft light pools on the floor where ceiling strips would be, and gentle shade al
 - A running machine gets a translucent neon tint over its top (blue, amber for 10 minutes or less) that drains toward the back edge with a bright level line. Same fill estimate as the door fill. Code is in `models/topFrames.js`.
 - The popover closes by itself after 4 seconds. Hover or touch on it holds it open, and it closes 2 seconds after the pointer leaves (`POP_MS` in customerView.js).
 - A running machine also gets a soft neon shell around its whole body (30% opacity). Its height drops with the same fill, so the machine reads as running from any angle (`shell` in `models/topFrames.js`).
+
+### Wall photo pass (bench, AC units, props)
+
+- Wall bench moved to y 730 to 1010 (3D only, `BENCH_Y` in layoutShift.js), closer to the door. Two seats, a pale blue built-in platform, two seats, on one black beam, backs to the wall.
+- Two wall air conditioners on the left wall (over the lost and found and over the magazine stand), a dome camera, and the LOST & FOUND sign.
+- Lost and found corner: dark tote with lid, blue crate behind it, broom and dustpan. Red magazine stand with SEVEN DAYS header between the bench and the door.
+- Two off-white folding tables at the right ends of the washer islands, long side facing the dryers, with folded towels.
+- Four rolling garment carts with a hanging pole: two lined up at the front wall, two scattered in the aisles. Code is in `models/props.js`.
+- Needs owner check: exact positions of the tote and crate (photo shows a dark tote with a blue crate behind it), cart spots, table spots.
