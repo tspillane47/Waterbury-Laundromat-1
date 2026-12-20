@@ -88,7 +88,21 @@ export function start(cap, loadMs, options) {
   const fixtureMeshes = addFixtures(scene, fixtures, materials, { detailed: true });
   const details = addStoreDetails(scene, { room, machines, fixtures, quality, onAsset: () => queue() });
   // Fans and the little AC lights move, so they ride the same animation clock.
-  if (details && details.tick) fxSets.push({ tick: details.tick, running: () => 1 });
+  // They only run while someone is touching the map (or has a machine open), so an
+  // idle page can sit still and save battery.
+  let lastTouch = 0;
+  const touched = () => { lastTouch = performance.now(); requestFrame(); };
+  ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"].forEach((name) => {
+    stage.addEventListener(name, touched, { passive: true });
+  });
+  if (details && details.tick) {
+    // Other sets tick this one too whenever a machine is running, so it checks itself.
+    const decorOn = () => selected != null || performance.now() - lastTouch < 6000;
+    fxSets.push({
+      tick: (t) => { if (decorOn()) details.tick(t); },
+      running: () => (decorOn() ? 1 : 0)
+    });
+  }
   addDryerShadows(scene, grouped.pairs, materials);
   [washers, stacks, singles].forEach((set) => {
     if (set.tick && set.running) fxSets.push(set);
