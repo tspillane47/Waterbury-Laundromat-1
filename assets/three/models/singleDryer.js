@@ -36,7 +36,7 @@ export function addSingleDryers(scene, machines, materials) {
       panelOut: faceReach(machine) + 0.02
     };
   });
-  const doors = addDoorSet(scene, materials, slots);
+  const doors = addDoorSet(scene, materials, slots, "dryer");
   meshes.push.apply(meshes, doors.meshes);
   const frames = addTopFrames(scene, materials.status, machines.map((machine) => {
     const box = footprint(machine);
@@ -73,7 +73,7 @@ export function addSingleDryers(scene, machines, materials) {
       apply(view, selected) {
         const hex = selected ? mixHex(view.color) : view.color;
         frames.paint(index, hex);
-        doors.paint(index, hex, view.fill);
+        doors.paint(index, hex, view.fill, view.buttons);
       }
     };
   });
@@ -81,6 +81,8 @@ export function addSingleDryers(scene, machines, materials) {
   return {
     handles,
     meshes,
+    tick: doors.tick,
+    running: doors.running,
     flush() {
       doors.flush();
       frames.flush();

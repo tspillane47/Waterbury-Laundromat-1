@@ -37,15 +37,18 @@ export function addStackedDryers(scene, pairs, materials) {
         machine,
         y: upper ? HEIGHT * 0.72 : HEIGHT * 0.3,
         radius,
-        panelY: HEIGHT * 0.5,
+        // One control band sits between the two doors. The lower dryer gets
+        // its own row of start buttons just under it.
+        panelY: upper ? HEIGHT * 0.5 : HEIGHT * 0.5 - 0.1,
         panelOut: reach + 0.02,
-        panel: upper
+        panel: upper,
+        buttonsOnly: !upper
       };
       slotOf.set(machine.id, slots.length);
       slots.push(slot);
     });
   });
-  const doors = addDoorSet(scene, materials, slots);
+  const doors = addDoorSet(scene, materials, slots, "dryer");
   meshes.push.apply(meshes, doors.meshes);
 
   const frameUnits = [];
@@ -102,7 +105,7 @@ export function addStackedDryers(scene, pairs, materials) {
         apply(view, selected) {
           const hex = selected ? mixHex(view.color) : view.color;
           frames.paint(frameIndex, hex);
-          doors.paint(slotIndex, hex, view.fill);
+          doors.paint(slotIndex, hex, view.fill, view.buttons);
         }
       });
     });
@@ -111,6 +114,8 @@ export function addStackedDryers(scene, pairs, materials) {
   return {
     handles,
     meshes,
+    tick: doors.tick,
+    running: doors.running,
     flush() {
       doors.flush();
       frames.flush();

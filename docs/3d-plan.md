@@ -272,3 +272,11 @@ Only after the twin is accepted.
 ## Out of scope until a later explicit request
 
 Replacing the flat SVG, editing FasCard credentials, adding a Vercel build, or copying files out of `images/Store map/`.
+
+## Running machine effects
+
+- Washer doors show spiraling blue water with white foam while running. Dryer doors show colorful cloth blobs tumbling in a circle. Both are small shaders in `assets/three/models/swirl.js`, one instanced mesh per door set, hidden unless a machine in the set is running.
+- Start buttons on a running machine chase (one lit at a time). Idle machines show a steady soft green button. Offline and unknown machines are dark.
+- Quality tiers: high animates every frame, medium animates at about 30 fps, low and reduced motion show a still frame.
+- Test a tier with `?tier=high`, `?tier=medium`, or `?tier=low` on machines.html.
+- Not yet measured on a real phone. Check frame rate there.

@@ -70,6 +70,14 @@ export function start(cap, loadMs, options) {
   scene.add(warm);
   if (quality !== "low") scene.add(cool);
 
+  // Running machines show suds or clothes behind the glass and blinking start
+  // buttons. "full" animates every frame, "half" is capped near 30 fps for
+  // mid-range phones, and "still" draws one frame (low tier or reduced motion).
+  const fxMode = cap.reduced || quality === "low" ? "still" : (quality === "medium" ? "half" : "full");
+  materials.fxAnimated = fxMode !== "still";
+  const fxSets = [];
+  let lastFx = 0;
+
   const room = addRoom(scene, {
     pools: quality === "high" ? "all" : (quality === "medium" ? "few" : "none")
   });
@@ -78,6 +86,9 @@ export function start(cap, loadMs, options) {
   const singles = addSingleDryers(scene, grouped.singles, materials);
   const fixtureMeshes = addFixtures(scene, fixtures, materials);
   addDryerShadows(scene, grouped.pairs, materials);
+  [washers, stacks, singles].forEach((set) => {
+    if (set.tick && set.running) fxSets.push(set);
+  });
   const handles = washers.handles.concat(stacks.handles, singles.handles);
   const byId = new Map(handles.map((handle) => [handle.id, handle]));
   addNumbers(scene, materials.number, handles.map((handle) => handle.number));
@@ -127,6 +138,14 @@ export function start(cap, loadMs, options) {
     raf = requestAnimationFrame(loop);
   }
 
+  function fxActive() {
+    if (fxMode === "still") return false;
+    for (let i = 0; i < fxSets.length; i++) {
+      if (fxSets[i].running() > 0) return true;
+    }
+    return false;
+  }
+
   function flushAll() {
     washers.flush();
     stacks.flush();
@@ -139,11 +158,12 @@ export function start(cap, loadMs, options) {
     const match = isMatch(handle.machine, view, chrome.getFilter());
     if (!active || match) {
       const color = active ? mixHex(view.color, 0xf6efe3, 0.42) : view.color;
-      return { color, fill: view.fill, selected: selected === handle.id };
+      return { color, fill: view.fill, buttons: buttonState(view), selected: selected === handle.id };
     }
     return {
       color: mixHex(view.color, 0x141820, 0.78),
       fill: view.fill * 0.2,
+      buttons: "off",
       selected: false
     };
   }
@@ -153,7 +173,7 @@ export function start(cap, loadMs, options) {
     const shown = handle.shown == null ? look.fill : handle.shown;
     const full = handle.view ? handle.view.fill : 0;
     const fill = look.fill === full ? shown : shown * 0.2;
-    handle.apply({ color: look.color, fill }, look.selected);
+    handle.apply({ color: look.color, fill, buttons: look.buttons }, look.selected);
   }
 
   function paintAll() {
@@ -317,14 +337,22 @@ export function start(cap, loadMs, options) {
     }
     const moving = rig.update();
     const filling = stepFills(now);
-    if (probing || moving || dirty || filling) {
+    const fx = fxActive();
+    let fxDue = false;
+    if (fx && (fxMode === "full" || now - lastFx >= 32)) {
+      fxDue = true;
+      lastFx = now;
+      materials.fxTime.value = now / 1000;
+      fxSets.forEach((set) => set.tick(now / 1000));
+    }
+    if (probing || moving || dirty || filling || fxDue) {
       room.update(camera);
       renderer.render(scene, camera);
       placePopover();
       dirty = false;
       sample(now);
     }
-    if (probing || moving || filling) requestFrame();
+    if (probing || moving || filling || fx) requestFrame();
     if (probeStart && !probeSent && now - probeStart >= probeMs) {
       probeSent = true;
       probing = false;
@@ -529,6 +557,12 @@ function addDryerShadows(scene, pairs, materials) {
   });
   flush(mesh);
   scene.add(mesh);
+}
+
+function buttonState(view) {
+  if (view.kind === "running" || view.kind === "soon") return "run";
+  if (view.kind === "idle") return "idle";
+  return "off";
 }
 
 function perfBox() {

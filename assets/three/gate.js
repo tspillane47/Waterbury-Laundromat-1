@@ -50,7 +50,9 @@ export function assessGate() {
     rendererName = probe.rendererName;
   }
 
-  const quality = chooseQuality(memory, cores, webgl2);
+  // ?tier=high, medium, or low overrides the guess. Used for testing a tier.
+  const tier = params.get("tier");
+  const quality = tier === "high" || tier === "medium" || tier === "low" ? tier : chooseQuality(memory, cores, webgl2);
   const unreasonable = (memory !== null && memory < 2) || (cores > 0 && cores < 2);
   const ok = webgl && !software && !saveData && !reducedData && !unreasonable;
   let reason = "";

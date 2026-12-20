@@ -45,7 +45,7 @@ export function addFrontLoaders(scene, machines, materials) {
       soap: true
     };
   });
-  const doors = addDoorSet(scene, materials, slots);
+  const doors = addDoorSet(scene, materials, slots, "washer");
   meshes.push.apply(meshes, doors.meshes);
 
   const frames = addTopFrames(scene, materials.status, machines.map((machine) => {
@@ -84,7 +84,7 @@ export function addFrontLoaders(scene, machines, materials) {
       apply(view, selected) {
         const hex = selected ? mixHex(view.color) : view.color;
         frames.paint(index, hex);
-        doors.paint(index, hex, view.fill);
+        doors.paint(index, hex, view.fill, view.buttons);
       }
     };
   });
@@ -92,6 +92,8 @@ export function addFrontLoaders(scene, machines, materials) {
   return {
     handles,
     meshes,
+    tick: doors.tick,
+    running: doors.running,
     flush() {
       doors.flush();
       frames.flush();

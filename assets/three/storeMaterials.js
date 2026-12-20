@@ -1,3 +1,4 @@
+import { createSwirlMaterial } from "./models/swirl.js";
 import {
   MeshStandardMaterial,
   MeshBasicMaterial,
@@ -75,13 +76,19 @@ export function createStoreMaterials(renderer, scene, options) {
     metalness: 0.28,
     roughness: 0.46
   });
+  // Translucent enough that the suds or the clothes show through the fill.
   const liquid = new MeshBasicMaterial({
     color: 0x1a5fbf,
     transparent: true,
-    opacity: 0.82,
+    opacity: 0.5,
     depthWrite: false,
     toneMapped: false
   });
+  const fxTime = { value: 2.3 };
+  const swirlWasher = createSwirlMaterial("washer", fxTime);
+  const swirlDryer = createSwirlMaterial("dryer", fxTime);
+  // Start buttons. Colors are set per instance so they can blink.
+  const button = new MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   const status = new MeshBasicMaterial({
     color: 0xffffff,
     toneMapped: false
@@ -148,9 +155,9 @@ export function createStoreMaterials(renderer, scene, options) {
     }
   }
 
-  const list = [enamel, steel, chrome, rubber, glass, panel, liquid, status, floor, fixture, wood, chair, chairDark, shadow, number, label];
+  const list = [enamel, steel, chrome, rubber, glass, panel, liquid, swirlWasher, swirlDryer, button, status, floor, fixture, wood, chair, chairDark, shadow, number, label];
   return {
-    enamel, steel, chrome, rubber, glass, panel, liquid, status, floor, fixture, wood, chair, chairDark, shadow, number, label, brush,
+    enamel, steel, chrome, rubber, glass, panel, liquid, swirlWasher, swirlDryer, button, fxTime, status, floor, fixture, wood, chair, chairDark, shadow, number, label, brush,
     dispose() {
       env.dispose();
       brush.dispose();
