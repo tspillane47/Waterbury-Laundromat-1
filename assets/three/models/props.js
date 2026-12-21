@@ -5,6 +5,8 @@ import {
   MeshBasicMaterial,
   BoxGeometry,
   CylinderGeometry,
+  CircleGeometry,
+  TorusGeometry,
   SphereGeometry,
   PlaneGeometry,
   CanvasTexture,
@@ -33,10 +35,10 @@ const sv = new Vector3();
 const local = new Matrix4();
 const AXIS_Y = new Vector3(0, 1, 0);
 
-function rootAt(x, z, yaw, scale) {
+function rootAt(x, z, yaw, scale, y) {
   const m = new Matrix4();
   const k = scale || 1;
-  m.compose(vec.set(x, 0, z), q.setFromAxisAngle(AXIS_Y, yaw || 0), sv.set(k, k, k));
+  m.compose(vec.set(x, y || 0, z), q.setFromAxisAngle(AXIS_Y, yaw || 0), sv.set(k, k, k));
   return m;
 }
 
@@ -98,6 +100,14 @@ function makeMaterials() {
     tableLeg: std(0x8d969c, 0.4, 0.7, 0.4),
     tableEdge: std(0xd8d2c2, 0.6, 0.02, 0.1),
     wheel: std(0x1b1d20, 0.8, 0, 0.05),
+    tideOrange: std(0xf26b21, 0.42, 0, 0.2),
+    tideBlue: std(0x1f5fc0, 0.4, 0, 0.2),
+    boxBlue: std(0x2f6ed0, 0.6, 0, 0.1),
+    boxGreen: std(0x2a9d6a, 0.6, 0, 0.1),
+    boxWhite: std(0xf6f6f1, 0.7, 0, 0.1),
+    sheetWhite: std(0xfbfbf7, 0.85, 0, 0.05),
+    mug: std(0xf5f2ea, 0.3, 0, 0.3),
+    coffee: std(0x34200f, 0.2, 0, 0.4),
     ledRed: new MeshBasicMaterial({ color: 0xff2a18, toneMapped: false }),
     ledHalo: new MeshBasicMaterial({
       map: canvasMap(64, 64, (ctx, w, h) => {
@@ -359,6 +369,114 @@ function addSmallCart(batches, materials, scene, xUnits, zUnits) {
   });
 }
 
+// Things sitting on the white service counter: a big orange jug of Tide, two neat
+// stacks of folded laundry and two open boxes of dryer sheets, in a tidy row.
+function addCounterProps(batches, materials, scene, c) {
+  const X = c.x * SCALE;
+  const top = 0.925;
+  const orange = batches.get(materials.tideOrange);
+  const blue = batches.get(materials.tideBlue);
+  const z0 = c.z0 * SCALE;
+
+  const K = 1.3;
+  const jug = rootAt(X, z0, 0.05, K, top);
+  piece(orange, jug, 0, 0.115, 0, 0.1, 0.23, 0.15);
+  piece(orange, jug, 0, 0.25, 0, 0.082, 0.05, 0.12);
+  piece(orange, jug, 0, 0.292, 0.012, 0.05, 0.04, 0.05);
+  piece(blue, jug, 0, 0.33, 0.012, 0.062, 0.035, 0.062);
+  piece(orange, jug, 0, 0.205, 0.095, 0.034, 0.12, 0.02);
+  piece(orange, jug, 0, 0.262, 0.078, 0.034, 0.02, 0.05);
+  piece(blue, jug, 0, 0.015, 0, 0.104, 0.03, 0.154);
+  const label = new Mesh(new PlaneGeometry(0.135 * K, 0.175 * K), materials.tideLabel);
+  label.rotation.y = Math.PI / 2 + 0.05;
+  label.position.set(X + 0.0515 * K, top + 0.13 * K, z0 - 0.003);
+  scene.add(label);
+
+  // Folded laundry, squared off.
+  const towels = rootAt(X, (c.z0 + 72) * SCALE, 0.02);
+  [0, 1, 3, 1, 0].forEach((kind, i) => {
+    const list = batches.get(materials.cloth[kind]);
+    piece(list, towels, 0, top + 0.0225 + i * 0.045, 0, 0.22, 0.043, 0.3, 0, (i % 2 ? 1 : -1) * 0.025);
+  });
+  const shirts = rootAt(X, (c.z0 + 120) * SCALE, -0.03);
+  [2, 7, 5, 1].forEach((kind, i) => {
+    const list = batches.get(materials.cloth[kind]);
+    piece(list, shirts, 0, top + 0.02 + i * 0.04, 0, 0.2, 0.038, 0.25, 0, (i % 2 ? -1 : 1) * 0.02);
+  });
+
+  // Two open boxes of dryer sheets, lids standing up, sheets just peeking out.
+  [[c.z0 + 180, materials.boxBlue, 0.04], [c.z0 + 226, materials.boxGreen, -0.05]].forEach((spec, n) => {
+    const root = rootAt(X, spec[0] * SCALE, spec[2]);
+    const body = batches.get(spec[1]);
+    const white = batches.get(materials.boxWhite);
+    const sheet = batches.get(materials.sheetWhite);
+    piece(body, root, 0, top + 0.05, 0, 0.075, 0.1, 0.2);
+    piece(body, root, -0.039, top + 0.145, 0, 0.004, 0.09, 0.2);
+    piece(white, root, 0.0385, top + 0.05, 0, 0.003, 0.055, 0.15);
+    piece(white, root, 0.0385, top + 0.08, 0, 0.003, 0.012, 0.15);
+    piece(sheet, root, 0, top + 0.103, 0, 0.062, 0.012, 0.17);
+    [-0.05, -0.005, 0.045].forEach((lz, i) => {
+      piece(sheet, root, 0.004, top + 0.145, lz, 0.05, 0.075, 0.003, (i - 1) * 0.16 + n * 0.04);
+    });
+  });
+}
+
+// A mug of coffee with a little saucer, and wisps of steam that rise and fade.
+function addCoffee(scene, materials, spot) {
+  const group = new Group();
+  group.position.set(spot[0], spot[1], spot[2]);
+  const saucer = new Mesh(new CylinderGeometry(0.075, 0.062, 0.01, 22), materials.mug);
+  saucer.position.y = 0.005;
+  group.add(saucer);
+  const mug = new Mesh(new CylinderGeometry(0.048, 0.042, 0.1, 22), materials.mug);
+  mug.position.y = 0.06;
+  group.add(mug);
+  const surface = new Mesh(new CircleGeometry(0.043, 22), materials.coffee);
+  surface.rotation.x = -Math.PI / 2;
+  surface.position.y = 0.1105;
+  group.add(surface);
+  const handle = new Mesh(new TorusGeometry(0.03, 0.0075, 8, 16, Math.PI), materials.mug);
+  handle.rotation.z = -Math.PI / 2;
+  handle.position.set(0.05, 0.062, 0);
+  group.add(handle);
+  group.rotation.y = 0.9;
+  group.scale.setScalar(1.3);
+  scene.add(group);
+
+  const puff = canvasMap(64, 64, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    g.addColorStop(0, "rgba(255,255,255,0.8)");
+    g.addColorStop(0.5, "rgba(255,255,255,0.28)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+  const wisps = [];
+  const geo = new PlaneGeometry(1, 1);
+  for (let i = 0; i < 7; i++) {
+    const mat = new MeshBasicMaterial({ map: puff, transparent: true, depthWrite: false, toneMapped: false, opacity: 0 });
+    const holder = new Group();
+    const a = new Mesh(geo, mat);
+    const b = new Mesh(geo, mat);
+    b.rotation.y = Math.PI / 2;
+    holder.add(a, b);
+    scene.add(holder);
+    wisps.push({ holder, mat, phase: i / 7 });
+  }
+  const place = (t) => {
+    wisps.forEach((w, i) => {
+      const f = (t * 0.2 + w.phase) % 1;
+      const sway = Math.sin(t * 1.3 + i * 2.1) * 0.018 * f + Math.sin(f * 6 + i) * 0.012 * f;
+      w.holder.position.set(spot[0] + sway, spot[1] + 0.15 + f * 0.36, spot[2] + Math.cos(t * 1.1 + i) * 0.012 * f);
+      const size = 0.06 + f * 0.13;
+      w.holder.scale.set(size, size * 1.5, size);
+      w.mat.opacity = 0.7 * Math.pow(Math.sin(Math.PI * f), 1.3);
+    });
+  };
+  place(0.6);
+  return { tick: place };
+}
+
 function commit(scene, batches) {
   const made = [];
   batches.forEach((list, material) => {
@@ -379,12 +497,42 @@ export function addProps(scene, options) {
   const layout = options.layout;
   const materials = makeMaterials();
   materials.sevenDays = textPlate(512, 128, "#16181b", "#ffffff", "SEVEN DAYS", "700 78px Arial, Helvetica, sans-serif");
+  materials.tideLabel = new MeshStandardMaterial({
+    roughness: 0.4,
+    map: canvasMap(256, 330, (ctx, w, h) => {
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, "#f7822e");
+      bg.addColorStop(1, "#ea5f14");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+      const cx = w / 2;
+      const cy = 118;
+      [[92, "#ffffff"], [72, "#f26b21"], [54, "#ffffff"], [36, "#1f5fc0"], [18, "#ffffff"]].forEach((ring) => {
+        ctx.fillStyle = ring[1];
+        ctx.beginPath();
+        ctx.arc(cx, cy, ring[0], 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.textAlign = "center";
+      ctx.lineJoin = "round";
+      ctx.font = "900 84px Arial Black, Arial, Helvetica, sans-serif";
+      ctx.lineWidth = 12;
+      ctx.strokeStyle = "#1f5fc0";
+      ctx.strokeText("TIDE", cx, 280);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText("TIDE", cx, 280);
+      ctx.font = "700 20px Arial, Helvetica, sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText("LAUNDRY DETERGENT", cx, 312);
+    })
+  });
   const plate = textPlate(512, 116, "#17191c", "#f2f2ee", "LOST & FOUND", "700 60px Arial, Helvetica, sans-serif");
 
   const batches = new Map();
   [
     materials.black, materials.steel, materials.wire, materials.tote, materials.toteLid, materials.blueBin,
-    materials.red, materials.redDark, materials.tableTop, materials.tableEdge, materials.tableLeg
+    materials.red, materials.redDark, materials.tableTop, materials.tableEdge, materials.tableLeg,
+    materials.tideOrange, materials.tideBlue, materials.boxBlue, materials.boxGreen, materials.boxWhite, materials.sheetWhite
   ].concat(materials.cloth, materials.magazine).forEach((material) => batches.set(material, []));
 
   const lights = addAcUnits(walls, cfg, materials, layout.acFront, layout.acBack);
@@ -396,9 +544,11 @@ export function addProps(scene, options) {
     addFoldedStack(batches, materials, root, i ? 0.35 : -0.4, 0, i ? [1, 7, 0] : [0, 2, 1, 7]);
   });
   addSmallCart(batches, materials, scene, layout.smallCart[0], layout.smallCart[1]);
+  addCounterProps(batches, materials, scene, layout.counter);
+  const coffee = addCoffee(scene, materials, layout.coffee);
   return {
     meshes: commit(scene, batches),
     // The red lights breathe slowly.
-    tick: (t) => lights.forEach((m, i) => { m.opacity = 0.55 + 0.45 * Math.sin(t * 1.6 + i * 1.7) * Math.sin(t * 1.6 + i * 1.7); })
+    tick: (t) => { coffee.tick(t); lights.forEach((m, i) => { m.opacity = 0.55 + 0.45 * Math.sin(t * 1.6 + i * 1.7) * Math.sin(t * 1.6 + i * 1.7); }); }
   };
 }

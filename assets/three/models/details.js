@@ -21,6 +21,8 @@ import { SCALE, cabinetHeight } from "../storeMath.js";
 import { unitBox } from "./geos.js";
 import { createInstances, flush } from "./instanceUtil.js";
 import { addProps } from "./props.js";
+import { createSurfTv } from "./tvSurf.js";
+import { addSpiderPlant } from "./spiderPlant.js";
 
 // Real store details taken from the owner's photos: black runner mats, the black
 // bulkhead strips and posts on the islands, navy leather armchairs with a wooden
@@ -380,27 +382,18 @@ function addFan(walls, cfg, materials, xUnits, phase) {
   };
 }
 
-function addTv(walls, cfg, materials, tex, yUnits) {
-  const group = walls.right;
-  const x = cfg.inner.maxX;
-  const z = yUnits * SCALE;
-  const post = new Mesh(new BoxGeometry(0.04, 0.5, 0.1), materials.black);
-  post.position.set(x - 0.03, 1.15 + 0.25, z);
-  group.add(post);
-  const tv = new Group();
-  tv.position.set(x - 0.16, 1.7, z);
-  tv.rotation.y = -Math.PI / 2 - 0.35;
-  const body = new Mesh(new BoxGeometry(1.0, 0.6, 0.045), materials.black);
-  tv.add(body);
-  const screen = new Mesh(new PlaneGeometry(0.94, 0.54), tex.tv);
-  screen.position.z = 0.025;
-  tv.add(screen);
-  group.add(tv);
-  const arm = new Mesh(new BoxGeometry(0.2, 0.05, 0.05), materials.black);
-  arm.position.set(x - 0.06, 1.7, z);
-  group.add(arm);
+// TV up in the front right corner, above the dryers, angled toward the room.
+function addCornerTv(scene, cfg, materials, machines) {
+  const dryers = machines.filter((m) => m.type === "dryer");
+  const edge = dryers.length ? Math.max.apply(null, dryers.map((m) => m.y + m.h)) : 1090;
+  const wallX = cfg.inner.maxX;
+  const x = wallX - 0.46;
+  const z = (edge - 62) * SCALE;
+  const cx = (cfg.inner.minX + cfg.inner.maxX) / 2;
+  const cz = (cfg.inner.minZ + cfg.inner.maxZ) / 2;
+  const yaw = Math.atan2(cx - x, cz - z);
+  return createSurfTv(scene, materials.black, { x, y: 2.42, z, wallX: wallX - 0.015, yaw });
 }
-
 
 function loadTexture(url, onLoad) {
   const image = new Image();
@@ -463,28 +456,52 @@ function decalTexture(lines, width, height, font) {
 }
 
 function neonTexture() {
-  return canvasMap(512, 200, (ctx, w, h) => {
+  return canvasMap(1024, 400, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.shadowColor = "rgba(150,220,255,0.95)";
-    ctx.shadowBlur = 12;
+    const lines = [
+      { text: "WATERBURY", x: w / 2, y: 104, font: "700 124px Arial, Helvetica, sans-serif" },
+      { text: "laundromat", x: w / 2, y: 236, font: "italic 700 128px 'Snell Roundhand','Brush Script MT','Segoe Script',cursive" },
+      { text: "Stay Fresh", x: w * 0.62, y: 340, font: "italic 600 64px 'Snell Roundhand','Brush Script MT','Segoe Script',cursive" }
+    ];
+    // Wide cool halo, then a tighter one, then the white tube itself.
+    [[46, "rgba(110,190,255,0.95)"], [22, "rgba(170,225,255,0.95)"]].forEach((pass) => {
+      ctx.shadowColor = pass[1];
+      ctx.shadowBlur = pass[0];
+      ctx.fillStyle = "#ffffff";
+      lines.forEach((l) => { ctx.font = l.font; ctx.fillText(l.text, l.x, l.y); });
+    });
+    ctx.shadowColor = "rgba(255,255,255,1)";
+    ctx.shadowBlur = 8;
     ctx.fillStyle = "#ffffff";
     ctx.strokeStyle = "#ffffff";
-    ctx.font = "700 62px Arial, Helvetica, sans-serif";
-    ctx.fillText("WATERBURY", w / 2, 52);
-    ctx.font = "italic 700 64px 'Snell Roundhand','Brush Script MT','Segoe Script',cursive";
-    ctx.fillText("laundromat", w / 2, 118);
-    ctx.font = "italic 600 32px 'Snell Roundhand','Brush Script MT','Segoe Script',cursive";
-    ctx.fillText("Stay Fresh", w * 0.62, 170);
+    ctx.lineWidth = 3;
+    lines.forEach((l) => {
+      ctx.font = l.font;
+      ctx.strokeText(l.text, l.x, l.y);
+      ctx.fillText(l.text, l.x, l.y);
+    });
   });
 }
 
-function addFrontArt(walls, cfg, materials, tex) {
+function haloTexture() {
+  return canvasMap(128, 128, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    g.addColorStop(0, "rgba(235,248,255,0.95)");
+    g.addColorStop(0.3, "rgba(150,205,255,0.5)");
+    g.addColorStop(0.65, "rgba(100,170,255,0.16)");
+    g.addColorStop(1, "rgba(90,160,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+function addFrontArt(scene, walls, cfg, materials, tex) {
   const group = walls.front;
   const zIn = cfg.inner.maxZ;
   const windows = cfg.windows;
-  if (!windows) return;
+  if (!windows) return { tick() {} };
   const span = windows.x1 - windows.x0;
   const midX = (windows.x0 + windows.x1) / 2;
   // Painted banner above the windows. The plane faces the room, so turn it around.
@@ -536,6 +553,16 @@ function addFrontArt(walls, cfg, materials, tex) {
   const neon = new Mesh(new PlaneGeometry(1.64, 0.64), tex.neon);
   neon.position.set(sx, sy, sz - 0.004);
   group.add(neon);
+  // White tube light spilling a cool hue behind the sign, and onto the floor inside.
+  const halo = new Mesh(new PlaneGeometry(3.4, 1.8), tex.halo);
+  halo.position.set(sx, sy, sz + 0.03);
+  group.add(halo);
+  const wash = new Mesh(new PlaneGeometry(3.4, 2.3), tex.halo.clone());
+  wash.material.opacity = 0.34;
+  wash.rotation.x = -Math.PI / 2;
+  wash.position.set(sx, 0.009, zIn - 1.0);
+  scene.add(wash);
+  const glowing = [tex.halo, wash.material];
   const apex = [sx, cfg.glassTop - 0.03, sz];
   [-0.82, 0.82].forEach((dx) => {
     const from = [sx + dx, sy + 0.33, sz];
@@ -547,6 +574,15 @@ function addFrontArt(walls, cfg, materials, tex) {
     chain.rotation.z = Math.atan2(dxx, dyy) * -1;
     group.add(chain);
   });
+  const base = [0.9, 0.34];
+  return {
+    // The tube breathes a little.
+    tick(t) {
+      const k = 0.5 + 0.5 * Math.sin(t * 1.4);
+      glowing[0].opacity = base[0] * (0.82 + 0.18 * k);
+      glowing[1].opacity = base[1] * (0.82 + 0.18 * k);
+    }
+  };
 }
 
 function addWallLogo(walls, cfg, fixtures, tex) {
@@ -557,37 +593,6 @@ function addWallLogo(walls, cfg, fixtures, tex) {
   logo.rotation.y = Math.PI / 2;
   logo.position.set(cfg.inner.minX + 0.004, 0.82, zc);
   walls.left.add(logo);
-}
-
-function addWindowPlant(walls, cfg, materials, xUnits) {
-  const group = walls.front;
-  const x = xUnits * SCALE;
-  const z = cfg.inner.maxZ - 0.2;
-  const top = cfg.frontHeight - 0.02;
-  const baseY = 1.12;
-  const pot = new Mesh(new CylinderGeometry(0.15, 0.1, 0.16, 14), materials.pot);
-  pot.position.set(x, baseY, z);
-  group.add(pot);
-  const leaves = [[0, 0.17, 0, 0.2], [0.12, 0.14, 0.05, 0.14], [-0.12, 0.15, -0.04, 0.15], [0.02, 0.13, 0.13, 0.13], [-0.03, 0.14, -0.13, 0.13]];
-  leaves.forEach((l) => {
-    const leaf = new Mesh(new SphereGeometry(l[3], 10, 8), materials.leaf);
-    leaf.position.set(x + l[0], baseY + l[1], z + l[2]);
-    group.add(leaf);
-  });
-  const vines = [[0.14, 0.4], [-0.14, 0.55], [0.05, 0.7], [-0.05, 0.32], [0.17, 0.62], [-0.17, 0.38], [0.0, 0.48]];
-  vines.forEach((v, i) => {
-    const vine = new Mesh(new BoxGeometry(0.035, v[1], 0.035), materials.leaf);
-    const ang = i * 0.9;
-    vine.position.set(x + v[0] * 0.9, baseY - 0.05 - v[1] / 2, z + Math.sin(ang) * 0.12);
-    group.add(vine);
-  });
-  [[-0.12, -0.08], [0.12, -0.08], [0, 0.12]].forEach((c) => {
-    const len = top - (baseY + 0.08);
-    const chain = new Mesh(new BoxGeometry(0.012, len, 0.012), materials.chrome);
-    chain.position.set(x + c[0] * 0.5, baseY + 0.08 + len / 2, z + c[1] * 0.5);
-    chain.rotation.z = -c[0] * 0.1;
-    group.add(chain);
-  });
 }
 
 // Overhead light without showing any fixtures: soft elongated pools of light on the
@@ -649,6 +654,19 @@ function addOverheadLight(scene, cfg, quality) {
 
 // Where the loose props go, in diagram units. The tables sit at the right ends of
 // the two washer islands, long side facing the dryers.
+function counterSpot(fixtures) {
+  const c = fixtures.find((item) => item.kind === "counter");
+  if (!c) return { x: 224, z0: 218 };
+  return { x: c.x + c.shortW - c.longW / 2, z0: c.y + 30 };
+}
+
+// The coffee sits on the pale platform between the middle two wall seats.
+function coffeeSpot(fixtures, cfg) {
+  const chairs = fixtures.filter((item) => item.kind === "chair" && item.variant === "blue").sort((a, b) => a.y - b.y);
+  const mid = chairs.length > 3 ? ((chairs[1].y + chairs[1].h / 2) + (chairs[2].y + chairs[2].h / 2)) / 2 : 900;
+  return [cfg.inner.minX + 0.34, 0.506, mid * SCALE];
+}
+
 function propLayout(machines, fixtures, cfg) {
   const islandEnd = (row) => {
     const list = machines.filter((m) => m.row === row);
@@ -673,6 +691,8 @@ function propLayout(machines, fixtures, cfg) {
     broomZ: top - 54,
     standZ: bottom + 34,
     tables,
+    counter: counterSpot(fixtures),
+    coffee: coffeeSpot(fixtures, cfg),
     smallCart: [cfg.inner.minX / SCALE + 24, bottom + 76]
   };
 }
@@ -710,6 +730,7 @@ export function addStoreDetails(scene, options) {
     banner: new MeshStandardMaterial({ roughness: 0.84, map: bannerTexture(2048, 162) }),
     selfServe: glassText(decalTexture(["SELF-SERVE", "LAUNDROMAT"], 512, 170, "700 64px Arial, Helvetica, sans-serif")),
     washDry: glassText(decalTexture(["WASH, DRY", "& FOLD SERVICE"], 512, 190, "700 64px Arial, Helvetica, sans-serif")),
+    halo: new MeshBasicMaterial({ map: haloTexture(), transparent: true, depthWrite: false, toneMapped: false, blending: 2, side: DoubleSide, opacity: 0.9 }),
     neon: new MeshBasicMaterial({ map: neonTexture(), transparent: true, depthWrite: false, toneMapped: false, side: DoubleSide }),
     logo: new MeshStandardMaterial({ roughness: 0.84, map: loadTexture(new URL("../art/wall-logo.jpg", import.meta.url).href, options.onAsset) }),
     soap: new MeshStandardMaterial({
@@ -755,28 +776,6 @@ export function addStoreDetails(scene, options) {
         ctx.font = "700 36px Arial, Helvetica, sans-serif";
         ctx.fillText("CHANGE", w / 2, 220);
       })
-    }),
-    tv: new MeshBasicMaterial({
-      toneMapped: false,
-      map: canvasMap(256, 144, (ctx, w, h) => {
-        const sky = ctx.createLinearGradient(0, 0, 0, h);
-        sky.addColorStop(0, "#7fa8d8");
-        sky.addColorStop(1, "#d7c3e2");
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = "#4e7a45";
-        ctx.beginPath();
-        ctx.moveTo(0, h);
-        ctx.lineTo(0, 90);
-        ctx.quadraticCurveTo(80, 60, 150, 92);
-        ctx.quadraticCurveTo(210, 112, w, 84);
-        ctx.lineTo(w, h);
-        ctx.fill();
-        ctx.fillStyle = "#e9a8d0";
-        ctx.beginPath();
-        ctx.arc(120, 70, 26, 0, Math.PI * 2);
-        ctx.fill();
-      })
     })
   };
 
@@ -806,9 +805,16 @@ export function addStoreDetails(scene, options) {
   addOverheadLight(scene, cfg, options.quality);
   addBackWall(scene, walls, cfg, materials, fixtures, tex);
   const fans = [addFan(walls, cfg, materials, 108, 0), addFan(walls, cfg, materials, 770, 2.1)];
-  addTv(walls, cfg, materials, tex, 1032);
-  addWindowPlant(walls, cfg, materials, 872);
-  addFrontArt(walls, cfg, materials, tex);
+  const tv = addCornerTv(scene, cfg, materials, machines);
+  const paneSmall = cfg.panes[cfg.panes.length - 1];
+  // Scene root, not the front wall group, so the plant keeps its size when that wall drops.
+  addSpiderPlant(scene, {
+    x: (paneSmall.x0 + paneSmall.x1) / 2,
+    z: cfg.inner.maxZ - 0.2,
+    baseY: 0.9,
+    top: cfg.frontHeight - 0.02
+  });
+  const neon = addFrontArt(scene, walls, cfg, materials, tex);
   addWallLogo(walls, cfg, fixtures, tex);
   const props = addProps(scene, { room: options.room, layout: propLayout(machines, fixtures, cfg) });
 
@@ -816,6 +822,8 @@ export function addStoreDetails(scene, options) {
     meshes: made.concat(props.meshes),
     tick(t) {
       fans.forEach((fan) => fan.tick(t));
+      tv.tick(t);
+      neon.tick(t);
       props.tick(t);
     }
   };

@@ -290,7 +290,7 @@ Drawn in `assets/three/models/details.js` (customerView only), using the plan co
 - Black skirt under both islands, a black bulkhead strip in the gap between the two back to back rows, and one black post at the left end of the middle island.
 - Two navy leather armchairs turned toward a rustic wooden side table with a book. Four molded blue chairs on a black rail along the left wall.
 - Back wall: Soap Center cabinet, Change machine, white office door, black door left of the right wall dryers.
-- Wall TV on the right wall near the front window, two wall fans on the back wall, hanging plant in the right front window pane.
+- Corner TV above the dryers, two wall fans on the back wall, spider plant hanging in the right front window pane.
 
 ### Needs owner check
 
@@ -328,3 +328,12 @@ Soft light pools on the floor where ceiling strips would be, and gentle shade al
 - Removed the 3D/Flat toggle, the Map/List toggle, the filter chips, the size sheet and the match count from machines.html. The list view markup and CSS are gone. The flat plan stays only as an automatic fallback when 3D cannot run (`?force2d=1` shows it). A saved "flat" choice from the old toggle is ignored now.
 - Camera control is one glass pill: Tilt to 3D (glowing blue), Top view, Reset. Status tiles, live badge and a small color legend (running, 10 min or less, out of order) replace the old key text. Amber is no longer used on buttons.
 - Phone layout: the three camera buttons share one row, tiles are two columns, live badge full width.
+
+### Lived-in pass (Dec 21)
+
+- TV moved to the front right corner, above the dryers and angled toward the room (`addCornerTv` in details.js). It plays a looping surfer clip drawn on a canvas (`models/tvSurf.js`). It only animates while someone is touching the map or has a machine open, and freezes about 6 seconds after the last touch (same gate as the fans). Still in reduced motion.
+- Hanging spider plant in the SELF-SERVE LAUNDROMAT window pane (`models/spiderPlant.js`): arching striped leaves, runners with baby plantlets, white hanging pot with chains. Built in the scene root so the low front wall does not squash it.
+- WATERBURY laundromat neon sign now glows white with a blue hue: halo behind the sign, soft wash on the floor, gentle pulse (`addFrontArt`, only while interacting).
+- Coffee mug with rising steam on the built-in platform between the blue chairs (`addCoffee` in props.js).
+- Counter: Tide style orange jug with a TIDE label, two folded stacks (towels, shirts), two open dryer sheet boxes (blue and green). Lined up neatly on the long section (`addCounterProps`).
+- Needs owner check: TV spot, counter item positions, the jug is a generic orange jug labeled TIDE and the dryer sheet boxes are generic blue and green.
