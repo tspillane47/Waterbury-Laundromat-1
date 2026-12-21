@@ -322,3 +322,9 @@ Soft light pools on the floor where ceiling strips would be, and gentle shade al
 - The garment carts with hanging poles were removed. One small blue laundry cart now sits by the magazine stand, on the door side. Code is in `models/props.js`.
 - Magazine stand is scaled to 2.5 ft (0.76 m) including its header (`STAND_SCALE`). The AC units are flush with the wall (about 5 cm proud) with a tiny pulsing red light. The two back wall fans spin and sweep side to side (`addFan` tick in details.js, only while someone is touching the map or has a machine open, and off in reduced motion).
 - Needs owner check: exact positions of the tote and crate (photo shows a dark tote with a blue crate behind it), cart spots, table spots.
+
+### Sleeker viewer (Dec 21)
+
+- Removed the 3D/Flat toggle, the Map/List toggle, the filter chips, the size sheet and the match count from machines.html. The list view markup and CSS are gone. The flat plan stays only as an automatic fallback when 3D cannot run (`?force2d=1` shows it). A saved "flat" choice from the old toggle is ignored now.
+- Camera control is one glass pill: Tilt to 3D (glowing blue), Top view, Reset. Status tiles, live badge and a small color legend (running, 10 min or less, out of order) replace the old key text. Amber is no longer used on buttons.
+- Phone layout: the three camera buttons share one row, tiles are two columns, live badge full width.

@@ -1,4 +1,4 @@
-import { assessGate, readViewChoice, rememberViewChoice } from "./gate.js";
+import { assessGate } from "./gate.js";
 import { createStatusClient } from "./statusClient.js";
 import { mountCustomer } from "./customerChrome.js";
 
@@ -12,7 +12,6 @@ const flatPlan = document.getElementById("flatPlan");
 const progress = document.getElementById("twinProgress");
 const note = document.getElementById("twinNote");
 const exitNote = document.getElementById("twinExit");
-const styleButtons = document.querySelectorAll("[data-style]");
 
 const demoPanel = document.getElementById("demoPanel");
 if (demoPanel) demoPanel.hidden = !showDemo;
@@ -29,7 +28,6 @@ let switches = 0;
 let disposeCount = 0;
 let block3d = false;
 let progressTimer = 0;
-let hideFlatTimer = 0;
 let starting = null;
 
 const client = createStatusClient(machines, {
@@ -62,26 +60,12 @@ chrome = mountCustomer({
   }
 });
 
-styleButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    const next = button.getAttribute("data-style");
-    if (next === "3d") {
-      block3d = false;
-      if (!gate.force2d) rememberViewChoice("3d");
-      setStyle("3d");
-      return;
-    }
-    if (!gate.force3d) rememberViewChoice("flat");
-    setStyle("flat");
-  });
-});
-
 document.querySelectorAll("[data-demo]").forEach((button) => {
   button.addEventListener("click", () => runDemo(button.getAttribute("data-demo")));
 });
 
 applyChrome();
-if (style === "flat" && !gate.ok && !gate.force2d && !readViewChoice()) {
+if (style === "flat" && !gate.ok && !gate.force2d) {
   if (note) {
     note.hidden = false;
     note.textContent = "Showing the flat plan on this device.";
@@ -113,9 +97,6 @@ window.__twin = {
 function chooseStyle() {
   if (gate.force2d) return "flat";
   if (gate.force3d) return "3d";
-  const saved = readViewChoice();
-  if (saved === "flat") return "flat";
-  if (saved === "3d") return gate.ok ? "3d" : "flat";
   return gate.ok ? "3d" : "flat";
 }
 
@@ -129,10 +110,6 @@ function setStyle(next) {
 }
 
 function applyChrome() {
-  styleButtons.forEach((button) => {
-    const on = button.getAttribute("data-style") === style;
-    button.setAttribute("aria-pressed", on ? "true" : "false");
-  });
   document.querySelectorAll("[data-camera]").forEach((button) => {
     button.disabled = !(style === "3d" && viewApi);
   });
@@ -143,32 +120,14 @@ function applyChrome() {
 }
 
 function applyPanels() {
-  const mode = chrome ? chrome.mode() : "map";
-  const listMode = mode === "list";
-  const showCanvas = style === "3d" && !!viewApi && !listMode;
-  if (stage) stage.hidden = listMode || style === "flat";
-  if (listMode || style !== "3d") {
-    if (hideFlatTimer) {
-      window.clearTimeout(hideFlatTimer);
-      hideFlatTimer = 0;
-    }
-  }
-  if (flatPlan) {
-    if (listMode) flatPlan.hidden = true;
-    else if (!showCanvas) flatPlan.hidden = false;
-  }
+  const showCanvas = style === "3d" && !!viewApi;
+  if (stage) stage.hidden = style === "flat";
+  // The flat plan is only a fallback for screens that cannot run the 3D room.
+  if (flatPlan) flatPlan.hidden = style === "3d";
   if (showCanvas && stage) {
     stage.classList.add("is-ready");
-    if (note && style === "3d") note.hidden = true;
+    if (note) note.hidden = true;
     if (viewApi) viewApi.resize();
-    if (!hideFlatTimer) {
-      hideFlatTimer = window.setTimeout(() => {
-        hideFlatTimer = 0;
-        if (style === "3d" && viewApi && chrome && chrome.mode() !== "list" && flatPlan) {
-          flatPlan.hidden = true;
-        }
-      }, 420);
-    }
   }
 }
 
@@ -242,10 +201,6 @@ function stop3d() {
   token += 1;
   starting = null;
   clearProgress();
-  if (hideFlatTimer) {
-    window.clearTimeout(hideFlatTimer);
-    hideFlatTimer = 0;
-  }
   if (viewApi) {
     viewApi.dispose();
     viewApi = null;
@@ -261,7 +216,6 @@ function stop3d() {
 
 function fallback(message, store) {
   style = "flat";
-  if (store && !gate.force3d && !gate.force2d) rememberViewChoice("flat");
   stop3d();
   if (note) {
     note.hidden = false;

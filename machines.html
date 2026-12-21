@@ -52,18 +52,10 @@
   </noscript>
   <section class="twin" aria-label="Machine map">
     <div class="twin-bar">
-      <div class="twin-toggle" role="group" aria-label="Map style">
-        <button type="button" data-style="3d" aria-pressed="true">3D view</button>
-        <button type="button" data-style="flat" aria-pressed="false">Flat view</button>
-      </div>
       <div class="twin-toggle" role="group" aria-label="Camera">
-        <button type="button" data-camera="tilt">Tilt to 3D</button>
+        <button type="button" class="is-primary" data-camera="tilt">Tilt to 3D</button>
         <button type="button" data-camera="top">Top view</button>
         <button type="button" data-camera="reset">Reset</button>
-      </div>
-      <div class="twin-toggle" role="group" aria-label="View">
-        <button type="button" data-mode="map" aria-pressed="true">Map</button>
-        <button type="button" data-mode="list" aria-pressed="false">List</button>
       </div>
       <span id="demoPanel" hidden>
         <button type="button" data-demo="idle">All idle</button>
@@ -73,7 +65,7 @@
       </span>
     </div>
     <p id="twinNote" class="twin-note" hidden></p>
-    <p id="twinExit" class="twin-exit" hidden>Top view and Flat view leave look-around.</p>
+    <p id="twinExit" class="twin-exit" hidden>Top view leaves look-around.</p>
     <div class="summary">
       <div class="summary-copy" aria-live="polite">
         <p data-washers>Washers: 0 not running, 0 running</p>
@@ -82,26 +74,6 @@
       </div>
       <p id="liveBadge" class="live-badge"><span class="live-dot" aria-hidden="true"></span><span data-live-text>Status unavailable</span></p>
     </div>
-    <div class="filter-wrap">
-      <div class="filters" role="toolbar" aria-label="Filters">
-        <button type="button" data-filter="all" aria-pressed="true">All</button>
-        <button type="button" data-filter="washer" aria-pressed="false">Washers</button>
-        <button type="button" data-filter="dryer" aria-pressed="false">Dryers</button>
-        <button type="button" data-filter="idle" aria-pressed="false">Not running</button>
-        <button type="button" data-filter="running" aria-pressed="false">Running</button>
-        <button type="button" data-filter="card" aria-pressed="false">Card accepted</button>
-        <button type="button" data-filter="coin" aria-pressed="false">Coin only</button>
-        <button type="button" data-size-open aria-pressed="false" aria-expanded="false" aria-controls="sizeSheet">Size</button>
-      </div>
-      <div id="sizeSheet" class="size-sheet" role="dialog" aria-label="Size" hidden>
-        <button type="button" data-size="all" aria-pressed="true">Any size</button>
-        <button type="button" data-size="20" aria-pressed="false">20 lb</button>
-        <button type="button" data-size="30" aria-pressed="false">30 lb</button>
-        <button type="button" data-size="40" aria-pressed="false">40 lb and up</button>
-        <button type="button" data-close-size>Close</button>
-      </div>
-    </div>
-    <p id="matchCount" aria-live="polite">37 machines</p>
     <div class="twin-stage">
       <p id="twinProgress" class="twin-progress" hidden>Loading the 3D room</p>
       <div id="stage" aria-label="3D map of the laundromat">
@@ -148,24 +120,14 @@
           <div class="floor-groups" id="floorList"></div>
         </details>
       </div>
-      <p id="mapEmpty" class="empty" hidden>No machines match. Try a different filter.</p>
       <p id="flatNote" class="flat-note" hidden></p>
-      <div id="list" hidden>
-        <div class="list-bar">
-          <label class="sort">Sort
-            <select id="sort" aria-label="Sort the list">
-              <option value="time">Time left</option>
-              <option value="number">Number</option>
-              <option value="size">Size</option>
-            </select>
-          </label>
-        </div>
-        <p id="listEmpty" class="empty" hidden>No machines match. Try a different filter.</p>
-        <ul id="listRows" aria-label="Machines"></ul>
-      </div>
     </div>
     <p id="mapSummary" class="visually-hidden">The picture is a map of the store. Status, time left, and prices are written in the list and in the popover that opens next to a machine.</p>
-    <p class="twin-key">Blue means running. Amber means 10 minutes or less. Green means not running. Gray means coin only or status unavailable.</p>
+    <ul class="twin-legend" aria-label="Color key">
+      <li><span class="lg lg-run" aria-hidden="true"></span>Running</li>
+      <li><span class="lg lg-soon" aria-hidden="true"></span>10 min or less</li>
+      <li><span class="lg lg-off" aria-hidden="true"></span>Out of order</li>
+    </ul>
   </section>
   <section class="open-block">
     <h2>Machine types and prices</h2>
