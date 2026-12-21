@@ -103,24 +103,24 @@ export function addSpiderPlant(parent, options) {
   const stems = [];
   const origin = new Vector3(x, baseY + 0.09, z);
   // The main fountain of blades.
-  const blades = 46;
+  const blades = 30;
   for (let i = 0; i < blades; i++) {
     const az = i * 2.39996 + rand(i) * 0.3;
     const start = new Vector3(x + Math.cos(az) * 0.035, origin.y, z + Math.sin(az) * 0.035);
     const e0 = 30 + rand(i + 5) * 40;
     const e1 = -72 - rand(i + 9) * 22;
-    const len = 0.5 + rand(i + 2) * 0.32;
-    arch(start, az, e0, e1, len, 9, 0.085, 0.024, 0.008, i % 3 === 0 ? bodyB : body, stripes);
+    const len = 0.32 + rand(i + 2) * 0.2;
+    arch(start, az, e0, e1, len, 8, 0.07, 0.02, 0.008, i % 3 === 0 ? bodyB : body, stripes);
   }
   // Long runners with baby plantlets on the ends.
-  const runners = [0.4, 1.9, 3.3, 4.5, 5.6];
+  const runners = [0.4, 2.3, 4.4];
   runners.forEach((az, i) => {
     const start = new Vector3(x + Math.cos(az) * 0.1, origin.y - 0.02, z + Math.sin(az) * 0.1);
-    const tip = arch(start, az, 28, -78, 0.74 + i * 0.05, 9, 0.008, 0.006, 0.006, stems, null);
-    const tuftBlades = 9;
+    const tip = arch(start, az, 28, -78, 0.44 + i * 0.03, 8, 0.008, 0.006, 0.006, stems, null);
+    const tuftBlades = 7;
     for (let j = 0; j < tuftBlades; j++) {
       const taz = az + j * 0.7 + rand(i * 7 + j) * 0.3;
-      arch(tip, taz, 5 + rand(j) * 20, -58 - rand(j + 3) * 25, 0.17 + rand(j + i) * 0.06, 4, 0.05, 0.016, 0.005, j % 2 ? body : bodyB, stripes);
+      arch(tip, taz, 5 + rand(j) * 20, -58 - rand(j + 3) * 25, 0.1 + rand(j + i) * 0.04, 4, 0.04, 0.013, 0.005, j % 2 ? body : bodyB, stripes);
     }
   });
   make(parent, body, green);

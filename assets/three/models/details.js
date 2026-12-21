@@ -191,7 +191,6 @@ function addArmchairs(batches, materials, fixtures) {
   const leather = batches.get(materials.leather);
   const dark = batches.get(materials.black);
   const wood = batches.get(materials.tableWood);
-  const paper = batches.get(materials.paper);
   const chairs = fixtures.filter((item) => item.kind === "chair" && item.variant === "black");
   chairs.forEach((item, index) => {
     const cx = (item.x + item.w / 2) * SCALE;
@@ -218,7 +217,6 @@ function addArmchairs(batches, materials, fixtures) {
       piece(wood, root, leg[0], 0.225, leg[1], 0.06, 0.45, 0.06);
     });
     piece(wood, root, 0, 0.14, 0, 0.46, 0.025, 0.34);
-    piece(paper, root, 0.05, 0.5, 0.03, 0.2, 0.035, 0.27, 0, 0.3);
   }
 }
 
@@ -660,11 +658,31 @@ function counterSpot(fixtures) {
   return { x: c.x + c.shortW - c.longW / 2, z0: c.y + 30 };
 }
 
-// The coffee sits on the pale platform between the middle two wall seats.
-function coffeeSpot(fixtures, cfg) {
+// The coffee and a folded newspaper sit on the wooden table between the armchairs.
+function tableSpots(fixtures) {
+  const t = fixtures.find((item) => item.kind === "table");
+  const cx = t ? (t.x + t.w / 2) * SCALE : 4.97;
+  const cz = t ? (t.y + t.h / 2) * SCALE : 10.4;
+  return { coffee: [cx - 0.14, 0.495, cz + 0.01], paper: [cx + 0.13, 0.495, cz - 0.01] };
+}
+
+// Magazines on the pale platform between the middle two wall seats.
+function platformSpot(fixtures, cfg) {
   const chairs = fixtures.filter((item) => item.kind === "chair" && item.variant === "blue").sort((a, b) => a.y - b.y);
   const mid = chairs.length > 3 ? ((chairs[1].y + chairs[1].h / 2) + (chairs[2].y + chairs[2].h / 2)) / 2 : 900;
-  return [cfg.inner.minX + 0.34, 0.506, mid * SCALE];
+  return [cfg.inner.minX + 0.32, 0.503, mid * SCALE];
+}
+
+// Small black trash cans: one beside the armchair nearest the door, one at the far
+// end of the blue wall seats.
+function canSpots(fixtures, cfg) {
+  const arm = fixtures.filter((item) => item.kind === "chair" && item.variant === "black").sort((a, b) => a.x - b.x);
+  const blue = fixtures.filter((item) => item.kind === "chair" && item.variant === "blue");
+  const top = blue.length ? Math.min.apply(null, blue.map((c) => c.y)) : 730;
+  const out = [];
+  if (arm.length) out.push([(arm[0].x - 30) * SCALE, (arm[0].y + arm[0].h / 2) * SCALE]);
+  out.push([cfg.inner.minX + 0.24, (top - 6) * SCALE]);
+  return out;
 }
 
 function propLayout(machines, fixtures, cfg) {
@@ -692,7 +710,10 @@ function propLayout(machines, fixtures, cfg) {
     standZ: bottom + 34,
     tables,
     counter: counterSpot(fixtures),
-    coffee: coffeeSpot(fixtures, cfg),
+    coffee: tableSpots(fixtures).coffee,
+    paper: tableSpots(fixtures).paper,
+    mags: platformSpot(fixtures, cfg),
+    cans: canSpots(fixtures, cfg),
     smallCart: [cfg.inner.minX / SCALE + 24, bottom + 76]
   };
 }

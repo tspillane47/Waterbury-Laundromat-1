@@ -334,6 +334,7 @@ Soft light pools on the floor where ceiling strips would be, and gentle shade al
 - TV moved to the front right corner, above the dryers and angled toward the room (`addCornerTv` in details.js). It plays a looping surfer clip drawn on a canvas (`models/tvSurf.js`). It only animates while someone is touching the map or has a machine open, and freezes about 6 seconds after the last touch (same gate as the fans). Still in reduced motion.
 - Hanging spider plant in the SELF-SERVE LAUNDROMAT window pane (`models/spiderPlant.js`): arching striped leaves, runners with baby plantlets, white hanging pot with chains. Built in the scene root so the low front wall does not squash it.
 - WATERBURY laundromat neon sign now glows white with a blue hue: halo behind the sign, soft wash on the floor, gentle pulse (`addFrontArt`, only while interacting).
-- Coffee mug with rising steam on the built-in platform between the blue chairs (`addCoffee` in props.js).
+- Coffee mug with rising steam on the wooden table between the armchairs, next to a folded newspaper (`addCoffee`, `addNewspaper` in props.js). Two magazines lie on the pale platform between the wall seats.
+- Spider plant trimmed to a smaller, tighter size. Two small black trash cans with clear plastic bags: one beside the left armchair, one at the far end of the wall seats (`addTrashCan`).
 - Counter: Tide style orange jug with a TIDE label, two folded stacks (towels, shirts), two open dryer sheet boxes (blue and green). Lined up neatly on the long section (`addCounterProps`).
 - Needs owner check: TV spot, counter item positions, the jug is a generic orange jug labeled TIDE and the dryer sheet boxes are generic blue and green.

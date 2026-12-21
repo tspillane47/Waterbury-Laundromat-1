@@ -477,6 +477,129 @@ function addCoffee(scene, materials, spot) {
   return { tick: place };
 }
 
+// A newspaper folded in half, lying a little crooked on the table.
+function addNewspaper(scene, spot) {
+  const W = 0.2;
+  const D = 0.28;
+  const group = new Group();
+  group.position.set(spot[0], spot[1], spot[2]);
+  group.rotation.y = 0.35;
+  const paper = new MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.9 });
+  const edge = new MeshStandardMaterial({ color: 0xd2cdbd, roughness: 0.95 });
+  const print = new MeshStandardMaterial({
+    roughness: 0.9,
+    map: canvasMap(256, 360, (ctx, w, h) => {
+      ctx.fillStyle = "#ebe7da";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#1b1b1b";
+      ctx.textAlign = "center";
+      ctx.font = "700 34px Georgia, 'Times New Roman', serif";
+      ctx.fillText("The Daily Times", w / 2, 40);
+      ctx.fillRect(14, 50, w - 28, 3);
+      ctx.fillRect(14, 56, w - 28, 1);
+      ctx.font = "900 30px Georgia, serif";
+      ctx.fillText("LOCAL NEWS", w / 2, 96);
+      ctx.fillStyle = "#8d8a80";
+      ctx.fillRect(14, 112, 112, 96);
+      ctx.fillStyle = "#6f6c63";
+      ctx.fillRect(22, 150, 96, 50);
+      ctx.fillStyle = "#1b1b1b";
+      for (let i = 0; i < 6; i++) ctx.fillRect(136, 114 + i * 16, 104, 5);
+      for (let col = 0; col < 3; col++) {
+        for (let i = 0; i < 12; i++) {
+          ctx.fillRect(14 + col * 82, 226 + i * 10, 70 - ((i * 7 + col * 5) % 20), 4);
+        }
+      }
+    })
+  });
+  const sheets = [[0.0, 0.006, 0], [0.004, 0.013, 0.012]];
+  sheets.forEach((sh) => {
+    const body = new Mesh(new BoxGeometry(W, sh[1], D), edge);
+    body.position.set(sh[0], sh[1] / 2, sh[2] * 0.4);
+    group.add(body);
+  });
+  const slab = new Mesh(new BoxGeometry(W, 0.012, D), paper);
+  slab.position.y = 0.012;
+  group.add(slab);
+  const face = new Mesh(new PlaneGeometry(W * 0.98, D * 0.98), print);
+  face.rotation.x = -Math.PI / 2;
+  face.position.y = 0.0186;
+  group.add(face);
+  scene.add(group);
+}
+
+// One magazine: cover, pages, cover, then a masthead strip and a picture block.
+function addMagazine(batches, materials, x, z, yaw, y, coverIndex, picIndex) {
+  const cover = batches.get(materials.magazine[coverIndex]);
+  const pages = batches.get(materials.magazine[5]);
+  const white = batches.get(materials.magazine[5]);
+  const pic = batches.get(materials.magazine[picIndex]);
+  const w = 0.21;
+  const d = 0.28;
+  const root = rootAt(x, z, yaw, 1, y);
+  piece(cover, root, 0, 0.002, 0, w, 0.004, d);
+  piece(pages, root, 0, 0.007, 0.002, w - 0.012, 0.006, d - 0.01);
+  piece(cover, root, 0, 0.012, 0, w, 0.004, d);
+  piece(white, root, 0, 0.0145, -d * 0.36, w * 0.82, 0.001, 0.05);
+  piece(pic, root, 0, 0.0145, d * 0.04, w * 0.62, 0.001, d * 0.42);
+  piece(white, root, -w * 0.2, 0.0145, d * 0.36, w * 0.4, 0.001, 0.012);
+}
+
+// Two magazines on the platform, one overlapping the other.
+function addPlatformMagazines(batches, materials, spot) {
+  addMagazine(batches, materials, spot[0] + 0.01, spot[2] - 0.1, 1.5708 + 0.12, spot[1], 2, 3);
+  addMagazine(batches, materials, spot[0] - 0.01, spot[2] + 0.07, 1.5708 - 0.2, spot[1] + 0.015, 1, 0);
+}
+
+// A small black trash can with a clear plastic bag folded over the rim.
+function addTrashCan(scene, materials, spot) {
+  const group = new Group();
+  group.position.set(spot[0], 0, spot[1]);
+  group.scale.setScalar(0.88);
+  const H = 0.42;
+  const wall = new Mesh(new CylinderGeometry(0.16, 0.128, H, 28, 1, true), materials.canBlack);
+  wall.position.y = H / 2;
+  wall.material.side = DoubleSide;
+  group.add(wall);
+  const base = new Mesh(new CircleGeometry(0.128, 24), materials.canBlack);
+  base.rotation.x = -Math.PI / 2;
+  base.position.y = 0.01;
+  group.add(base);
+  const rim = new Mesh(new TorusGeometry(0.162, 0.011, 8, 28), materials.canBlack);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = H;
+  group.add(rim);
+  const band = new Mesh(new TorusGeometry(0.149, 0.007, 6, 28), materials.canBlack);
+  band.rotation.x = Math.PI / 2;
+  band.position.y = 0.06;
+  group.add(band);
+  const liner = new Mesh(new CylinderGeometry(0.152, 0.12, H - 0.04, 24, 1, true), materials.bag);
+  liner.position.y = (H - 0.04) / 2 + 0.02;
+  group.add(liner);
+  const cuff = new Mesh(new CylinderGeometry(0.176, 0.168, 0.07, 28, 1, true), materials.bag);
+  cuff.position.y = H - 0.025;
+  group.add(cuff);
+  const cuffTop = new Mesh(new TorusGeometry(0.17, 0.006, 6, 28), materials.bag);
+  cuffTop.rotation.x = Math.PI / 2;
+  cuffTop.position.y = H + 0.01;
+  group.add(cuffTop);
+  [[0, 0.33, 0, 0.11, 0.8], [0.05, 0.3, 0.04, 0.085, 0.9], [-0.06, 0.345, -0.03, 0.07, 1]].forEach((l) => {
+    const lump = new Mesh(new SphereGeometry(l[3], 12, 10), materials.bagLump);
+    lump.position.set(l[0], l[1], l[2]);
+    lump.scale.set(1, l[4], 1);
+    group.add(lump);
+  });
+  const ball = new Mesh(new SphereGeometry(0.045, 10, 8), materials.boxWhite);
+  ball.position.set(-0.04, 0.395, 0.06);
+  ball.scale.set(1, 0.85, 1);
+  group.add(ball);
+  const flap = new Mesh(new BoxGeometry(0.05, 0.002, 0.06), materials.bag);
+  flap.position.set(0.17, H - 0.02, 0.03);
+  flap.rotation.z = -0.9;
+  group.add(flap);
+  scene.add(group);
+}
+
 function commit(scene, batches) {
   const made = [];
   batches.forEach((list, material) => {
@@ -496,6 +619,9 @@ export function addProps(scene, options) {
   const walls = options.room.walls;
   const layout = options.layout;
   const materials = makeMaterials();
+  materials.canBlack = new MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.55, metalness: 0.05, side: DoubleSide });
+  materials.bag = new MeshStandardMaterial({ color: 0xf1f4f6, roughness: 0.3, transparent: true, opacity: 0.55, side: DoubleSide, depthWrite: false });
+  materials.bagLump = new MeshStandardMaterial({ color: 0xdfe5e9, roughness: 0.35, transparent: true, opacity: 0.7, depthWrite: false });
   materials.sevenDays = textPlate(512, 128, "#16181b", "#ffffff", "SEVEN DAYS", "700 78px Arial, Helvetica, sans-serif");
   materials.tideLabel = new MeshStandardMaterial({
     roughness: 0.4,
@@ -545,6 +671,9 @@ export function addProps(scene, options) {
   });
   addSmallCart(batches, materials, scene, layout.smallCart[0], layout.smallCart[1]);
   addCounterProps(batches, materials, scene, layout.counter);
+  addNewspaper(scene, layout.paper);
+  addPlatformMagazines(batches, materials, layout.mags);
+  layout.cans.forEach((c) => addTrashCan(scene, materials, c));
   const coffee = addCoffee(scene, materials, layout.coffee);
   return {
     meshes: commit(scene, batches),
