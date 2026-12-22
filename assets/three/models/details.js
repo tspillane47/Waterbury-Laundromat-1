@@ -22,6 +22,7 @@ import { unitBox } from "./geos.js";
 import { createInstances, flush } from "./instanceUtil.js";
 import { addProps } from "./props.js";
 import { addExtinguisher, addWetFloorSign, addExitSign, addCounterNotch } from "./safety.js";
+import { addCounterExtras } from "./counterExtras.js";
 import { addBackWallDecor, addWallMurals } from "./wallArt.js";
 import { createSurfTv } from "./tvSurf.js";
 import { addSpiderPlant } from "./spiderPlant.js";
@@ -172,7 +173,7 @@ function addIslandBlack(batches, materials, machines) {
       Math.min.apply(null, back.map(cabinetHeight)),
       Math.min.apply(null, front.map(cabinetHeight))
     ) + 0.035;
-    piece(black, rootAt(((b.x0 + b.x1) / 2) * SCALE, ((bb.z1 + fb.z0) / 2) * SCALE, 0), 0, top / 2, 0, w, top, gap * SCALE);
+    piece(black, rootAt(((b.x0 + b.x1) / 2) * SCALE, ((bb.z1 + fb.z0) / 2) * SCALE, 0), 0, top / 2, 0, w - 0.1 - 0.04, top, gap * SCALE + 0.12);
     spots.bulkheads.push({ row, x: b.x0 * SCALE + 0.55, z: ((bb.z1 + fb.z0) / 2) * SCALE, top });
   });
   // Black pipe covers: a square post at the left end of each island, with a low
@@ -188,7 +189,8 @@ function addIslandBlack(batches, materials, machines) {
     const depth = (b.z1 - b.z0) * SCALE;
     // Slim casing and post, as in the photos: the black ends are narrow.
     const edge = b.x0 * SCALE - 0.01;
-    piece(black, rootAt(edge - 0.045, ((b.z0 + b.z1) / 2) * SCALE, 0), 0, top / 2, 0, 0.09, top, depth + 0.06);
+    // Low casing only, so most of the washer side stays visible beside the post.
+    piece(black, rootAt(edge - 0.045, ((b.z0 + b.z1) / 2) * SCALE, 0), 0, 0.16, 0, 0.09, 0.32, depth + 0.06);
     piece(black, rootAt(edge - 0.1, zMid * SCALE, 0), 0, 0.75, 0, 0.2, 1.5, 0.2);
     spots.posts.push({ row, x: edge - 0.1, z: zMid * SCALE, half: 0.1 });
   });
@@ -651,7 +653,7 @@ function addOverheadLight(scene, cfg, quality) {
 function counterSpot(fixtures) {
   const c = fixtures.find((item) => item.kind === "counter");
   if (!c) return { x: 224, z0: 218 };
-  return { x: c.x + c.shortW - c.longW / 2, z0: c.y + 30 };
+  return { x: c.x + c.shortW - c.longW / 2, z0: c.y + 64 };
 }
 
 // The coffee and a folded newspaper sit on the wooden table between the armchairs.
@@ -824,6 +826,7 @@ export function addStoreDetails(scene, options) {
   addBackWallDecor(walls.back, cfg, fixtures);
   addWallMurals(walls, cfg);
   addCounterNotch(scene, fixtures, cfg);
+  addCounterExtras(scene, fixtures);
   islandSpots.posts.forEach((post) => addExtinguisher(scene, { x: post.x, y: 1.0, z: post.z + post.half + 0.05, yaw: 0 }));
   const bulk = islandSpots.bulkheads.find((item) => item.row === "middle-island") || islandSpots.bulkheads[0];
   if (bulk) addWetFloorSign(scene, { x: bulk.x, y: bulk.top, z: bulk.z, yaw: 0.35 });

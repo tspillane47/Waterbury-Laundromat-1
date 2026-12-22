@@ -373,7 +373,7 @@ function addSmallCart(batches, materials, scene, xUnits, zUnits) {
 // stacks of folded laundry and two open boxes of dryer sheets, in a tidy row.
 function addCounterProps(batches, materials, scene, c) {
   const X = c.x * SCALE;
-  const top = 0.925;
+  const top = 0.9575;
   const orange = batches.get(materials.tideOrange);
   const blue = batches.get(materials.tideBlue);
   const z0 = c.z0 * SCALE;

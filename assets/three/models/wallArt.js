@@ -175,34 +175,43 @@ export function addBackWallDecor(group, cfg, fixtures) {
   }));
   note.position.set(cx - 0.06, 1.48, zWall + 0.089);
   group.add(note);
-  // Four light blue notices in a row above the door and the window.
+  // Four light blue notices, evenly spaced in one row above the door and the first
+  // window, sitting between the window tops and the white cap on the wall.
+  const wx0 = cx + 0.86;
+  const ww = 1.46;
+  const rowLeft = cx - 0.3;
+  const rowRight = wx0 + ww + 0.12;
+  const pitch = (rowRight - rowLeft) / 4;
   for (let i = 0; i < 4; i++) {
-    const sx = cx + i * 0.62;
-    const plate = new Mesh(new PlaneGeometry(0.45, 0.28), signMaterial(i));
-    plate.position.set(sx, 2.15, zWall + 0.006);
+    const plate = new Mesh(new PlaneGeometry(0.4, 0.25), signMaterial(i));
+    plate.position.set(rowLeft + pitch * (i + 0.5), 2.2, zWall + 0.006);
     group.add(plate);
   }
   // White window with two shaded panes, to the right of the door.
-  const wx0 = cx + 0.86;
-  const ww = 1.46;
   const wy0 = 1.22;
-  const wh = 0.78;
-  const wcx = wx0 + ww / 2;
-  const wcy = wy0 + wh / 2;
-  const f = 0.06;
-  box(group, trimWhite, wcx, wy0 + f / 2, zWall + 0.035, ww + 0.1, f, 0.06);
-  box(group, trimWhite, wcx, wy0 + wh - f / 2, zWall + 0.035, ww + 0.1, f, 0.06);
-  box(group, trimWhite, wx0 + f / 2 - 0.02, wcy, zWall + 0.035, f, wh, 0.06);
-  box(group, trimWhite, wx0 + ww - f / 2 + 0.02, wcy, zWall + 0.035, f, wh, 0.06);
-  box(group, trimWhite, wcx, wcy, zWall + 0.035, 0.05, wh, 0.06);
-  box(group, trimWhite, wcx, wy0 - 0.02, zWall + 0.07, ww + 0.14, 0.035, 0.1);
+  const wh = 0.74;
   const shade = shadeMaterial();
-  const paneW = (ww - 0.05) / 2 - f + 0.02;
-  [-1, 1].forEach((side) => {
-    const pane = new Mesh(new PlaneGeometry(paneW, wh - f * 2), shade);
-    pane.position.set(wcx + side * (paneW / 2 + 0.025), wcy, zWall + 0.022);
-    group.add(pane);
-  });
+  const addWindow = (x0, w, panes) => {
+    const wcx = x0 + w / 2;
+    const wcy = wy0 + wh / 2;
+    const f = 0.06;
+    box(group, trimWhite, wcx, wy0 + f / 2, zWall + 0.035, w + 0.1, f, 0.06);
+    box(group, trimWhite, wcx, wy0 + wh - f / 2, zWall + 0.035, w + 0.1, f, 0.06);
+    box(group, trimWhite, x0 + f / 2 - 0.02, wcy, zWall + 0.035, f, wh, 0.06);
+    box(group, trimWhite, x0 + w - f / 2 + 0.02, wcy, zWall + 0.035, f, wh, 0.06);
+    box(group, trimWhite, wcx, wy0 - 0.02, zWall + 0.07, w + 0.14, 0.035, 0.1);
+    const paneW = (w - 0.05 * (panes - 1)) / panes - f + 0.02;
+    for (let k = 0; k < panes; k++) {
+      const px = x0 + (w / panes) * (k + 0.5);
+      if (k > 0) box(group, trimWhite, x0 + (w / panes) * k, wcy, zWall + 0.035, 0.05, wh, 0.06);
+      const pane = new Mesh(new PlaneGeometry(paneW, wh - f * 2), shade);
+      pane.position.set(px, wcy, zWall + 0.022);
+      group.add(pane);
+    }
+  };
+  addWindow(wx0, ww, 2);
+  // A second, narrower window further along the blue space, before the fan.
+  addWindow(wx0 + ww + 0.4, 0.85, 1);
   // Round wall clock between the soap center and the change machine.
   const soap = fixtures.find((item) => item.id === "soap");
   const change = fixtures.find((item) => item.id === "change");

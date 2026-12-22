@@ -4,6 +4,7 @@ import {
   BoxGeometry,
   PlaneGeometry,
   CylinderGeometry,
+  CircleGeometry,
   SphereGeometry,
   TorusGeometry,
   CanvasTexture,
@@ -155,13 +156,27 @@ export function addWetFloorSign(scene, spot) {
   map.wrapS = RepeatWrapping;
   map.repeat.set(3, 1);
   const mat = new MeshStandardMaterial({ roughness: 0.55, map, side: DoubleSide });
-  const tent = new Mesh(new CylinderGeometry(0.075, 0.2, 0.6, 3, 1, true), mat);
-  tent.position.set(spot.x, spot.y + 0.3, spot.z);
+  // A fat, rounded pyramid: a triangle section blended toward a circle, bulging at the belly.
+  const geo = new CylinderGeometry(1, 1, 1, 12, 8, true);
+  const pos = geo.attributes.position;
+  const H = 0.6;
+  for (let i = 0; i < pos.count; i++) {
+    const t = pos.getY(i) + 0.5;
+    const th = Math.atan2(pos.getX(i), pos.getZ(i));
+    const phi = (((th % (Math.PI * 2 / 3)) + Math.PI * 2 / 3) % (Math.PI * 2 / 3)) - Math.PI / 3;
+    const apothem = 0.14 * (1 - t) + 0.05 * t + 0.035 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.15)), 0.9);
+    const tri = apothem / Math.cos(phi);
+    const r = tri * 0.55 + apothem * 1.2 * 0.45;
+    pos.setXYZ(i, Math.sin(th) * r, t * H, Math.cos(th) * r);
+  }
+  geo.computeVertexNormals();
+  const tent = new Mesh(geo, mat);
+  tent.position.set(spot.x, spot.y, spot.z);
   tent.rotation.y = spot.yaw || 0;
   scene.add(tent);
-  const cap = new Mesh(new CylinderGeometry(0.07, 0.07, 0.012, 3), std(0xe0b310, 0.6, 0));
-  cap.position.set(spot.x, spot.y + 0.6, spot.z);
-  cap.rotation.y = spot.yaw || 0;
+  const cap = new Mesh(new CircleGeometry(0.075, 12), std(0xe0b310, 0.6, 0));
+  cap.rotation.x = -Math.PI / 2;
+  cap.position.set(spot.x, spot.y + H + 0.002, spot.z);
   scene.add(cap);
 }
 
@@ -234,7 +249,7 @@ export function addCounterNotch(scene, fixtures, cfg) {
   const item = fixtures.find((f) => f.kind === "counter");
   if (!item) return;
   const white = std(0xf4f1ea, 0.4, 0.02);
-  const wood = std(0xc9954e, 0.62, 0.02);
+  const wood = std(0x8a6240, 0.72, 0.04);
   const mat = std(0x2a2c2f, 0.95, 0);
   const chainMat = std(0x16181b, 0.45, 0.6);
   const bend = item.y + item.longH - item.shortH;

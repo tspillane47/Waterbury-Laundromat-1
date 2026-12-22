@@ -347,3 +347,12 @@ Soft light pools on the floor where ceiling strips would be, and gentle shade al
 - Red neon EXIT sign over the door, two fire extinguishers on the black posts, yellow wet floor sign on the middle island bulkhead. Black island ends and posts are narrower.
 - AC units, lost and found sign, camera dome and wall logo moved up to match the taller walls.
 - Needs owner check: window and sign positions on the back wall, wet floor sign spot, which armchair gets the trash can.
+
+### Follow-up pass (Dec 22)
+
+- Back to back spine is thicker. Black island ends use a low casing so more of the end washer sides show, with a slim post.
+- Second back wall window; the four notices are evenly spaced in one row above the door and first window.
+- Wet floor sign is a rounded bubble pyramid. Counter notch wood matches the counter wood.
+- Two laundry sacks with drawstrings lean on the counter (`models/counterExtras.js`). Teal bowl of change and dollar bills at the north end of the counter.
+- Counter props were sitting 3 cm into the counter top; fixed.
+- Needs owner check: which end of the counter the change bowl belongs on.
