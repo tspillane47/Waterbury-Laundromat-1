@@ -338,3 +338,12 @@ Soft light pools on the floor where ceiling strips would be, and gentle shade al
 - Spider plant trimmed to a smaller, tighter size. Two small black trash cans with clear plastic bags: one beside the left armchair, one at the far end of the wall seats (`addTrashCan`).
 - Counter: Tide style orange jug with a TIDE label, two folded stacks (towels, shirts), two open dryer sheet boxes (blue and green). Lined up neatly on the long section (`addCounterProps`).
 - Needs owner check: TV spot, counter item positions, the jug is a generic orange jug labeled TIDE and the dryer sheet boxes are generic blue and green.
+
+### Photo accuracy pass (Dec 22)
+
+- Side walls are now full height (2.4 m) with the 1.1 m wood wainscot and white chair rail, so the painted art shows. They still drop away when the camera is on their side.
+- Back wall: full height white office door with a sign, four light blue notices, a white window with shades, round clock. Painted bubbles on the side and back walls and the clothesline mural over the counter (`models/wallArt.js`).
+- Counter notch at the wall end with a low step, mat, tall wall panel and a chain with a "Security Cameras In Use" sign (`addCounterNotch` in `models/safety.js`). `COUNTER_NOTCH` in `storeMath.js`.
+- Red neon EXIT sign over the door, two fire extinguishers on the black posts, yellow wet floor sign on the middle island bulkhead. Black island ends and posts are narrower.
+- AC units, lost and found sign, camera dome and wall logo moved up to match the taller walls.
+- Needs owner check: window and sign positions on the back wall, wet floor sign spot, which armchair gets the trash can.

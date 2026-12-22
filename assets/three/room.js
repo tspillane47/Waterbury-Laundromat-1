@@ -12,7 +12,7 @@ import {
   Quaternion,
   Vector3
 } from "../vendor/three.min.js";
-import { SCALE } from "./storeMath.js";
+import { SCALE, COUNTER_NOTCH } from "./storeMath.js";
 import { layoutFrontShift } from "./layoutShift.js";
 import { unitBox, unitCircle } from "./models/geos.js";
 import { createInstances, setInstance, flush } from "./models/instanceUtil.js";
@@ -23,8 +23,8 @@ const pos = new Vector3();
 const scl = new Vector3();
 
 // Heights are a low cutaway, not a measured ceiling. The footprint comes from window.FLOOR.
-const SIDE_HEIGHT = 1.15;
-const WAINSCOT = 0.46;
+const SIDE_HEIGHT = 2.4;
+const WAINSCOT = 1.1;
 const TRIM = 0.04;
 const FRONT_HEIGHT = 2.4;
 const SILL = 0.4;
@@ -247,6 +247,8 @@ function addCourse(wall, x, z, w, d, height, wainscot) {
   const blueH = Math.max(0.02, height - woodH - TRIM);
   pushBox(wall.blue, x, woodH + blueH / 2, z, w, blueH, d);
   pushBox(wall.trim, x, height - TRIM / 2, z, w, TRIM, d);
+  // White chair rail where the wood meets the blue paint.
+  if (height > woodH + TRIM * 2) pushBox(wall.trim, x, woodH + 0.015, z, w + (w > d ? 0 : 0.03), 0.03, d + (w > d ? 0.03 : 0));
 }
 
 function commitCourses(wall, mats) {
@@ -295,9 +297,9 @@ function addCounterTops(scene, material) {
       d: item.longH * SCALE + 0.04
     },
     {
-      x: (item.x + shortW / 2) * SCALE,
+      x: (item.x + COUNTER_NOTCH + (shortW - COUNTER_NOTCH) / 2) * SCALE,
       z: (bend + item.shortH / 2) * SCALE,
-      w: shortW * SCALE + 0.04,
+      w: (shortW - COUNTER_NOTCH) * SCALE + 0.04,
       d: item.shortH * SCALE + 0.04
     }
   ];
@@ -415,7 +417,10 @@ export function addRoom(scene, options) {
 
   if (door) {
     const doorW = door.x1 - door.x0;
-    const doorH = cfg.frontHeight - 0.04;
+    const doorH = 2.1;
+    const header = cfg.frontHeight - TRIM - doorH;
+    pushBox(front.blue, (door.x0 + door.x1) / 2, doorH + header / 2, wallZ, doorW, header, thick);
+    pushBox(front.trim, (door.x0 + door.x1) / 2, cfg.frontHeight - TRIM / 2, wallZ, doorW, TRIM, thick);
     const cx = (door.x0 + door.x1) / 2;
     const stile = 0.07;
     pushBox(front.frame, door.x0 + stile / 2, doorH / 2, wallZ, stile, doorH, 0.05);

@@ -6,7 +6,7 @@ import {
   SRGBColorSpace,
   Quaternion
 } from "../../vendor/three.min.js";
-import { SCALE } from "../storeMath.js";
+import { SCALE, COUNTER_NOTCH } from "../storeMath.js";
 
 const identity = new Quaternion();
 
@@ -70,10 +70,10 @@ function counterFixture(scene, item, materials) {
   const short = addBox(
     scene,
     materials.wood,
-    (item.x + shortW / 2) * SCALE,
+    (item.x + COUNTER_NOTCH + (shortW - COUNTER_NOTCH) / 2) * SCALE,
     height / 2,
     (bend + item.shortH / 2) * SCALE,
-    shortW * SCALE,
+    (shortW - COUNTER_NOTCH) * SCALE,
     height,
     item.shortH * SCALE
   );

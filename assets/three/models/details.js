@@ -21,6 +21,8 @@ import { SCALE, cabinetHeight } from "../storeMath.js";
 import { unitBox } from "./geos.js";
 import { createInstances, flush } from "./instanceUtil.js";
 import { addProps } from "./props.js";
+import { addExtinguisher, addWetFloorSign, addExitSign, addCounterNotch } from "./safety.js";
+import { addBackWallDecor, addWallMurals } from "./wallArt.js";
 import { createSurfTv } from "./tvSurf.js";
 import { addSpiderPlant } from "./spiderPlant.js";
 
@@ -149,6 +151,7 @@ function addMats(batches, materials, list) {
 
 function addIslandBlack(batches, materials, machines) {
   const black = batches.get(materials.black);
+  const spots = { posts: [], bulkheads: [] };
   ["front-island", "middle-island"].forEach((row) => {
     const set = machines.filter((m) => m.row === row);
     if (!set.length) return;
@@ -170,6 +173,7 @@ function addIslandBlack(batches, materials, machines) {
       Math.min.apply(null, front.map(cabinetHeight))
     ) + 0.035;
     piece(black, rootAt(((b.x0 + b.x1) / 2) * SCALE, ((bb.z1 + fb.z0) / 2) * SCALE, 0), 0, top / 2, 0, w, top, gap * SCALE);
+    spots.bulkheads.push({ row, x: b.x0 * SCALE + 0.55, z: ((bb.z1 + fb.z0) / 2) * SCALE, top });
   });
   // Black pipe covers: a square post at the left end of each island, with a low
   // black casing wrapped around the end of the machines (photos of the front island).
@@ -182,9 +186,13 @@ function addIslandBlack(batches, materials, machines) {
     const zMid = back.length && front.length ? (bounds(back).z1 + bounds(front).z0) / 2 : (b.z0 + b.z1) / 2;
     const top = Math.min.apply(null, set.map(cabinetHeight)) - 0.12;
     const depth = (b.z1 - b.z0) * SCALE;
-    piece(black, rootAt((b.x0 - 15) * SCALE, ((b.z0 + b.z1) / 2) * SCALE, 0), 0, top / 2, 0, 0.3, top, depth + 0.06);
-    piece(black, rootAt((b.x0 - 15) * SCALE, zMid * SCALE, 0), 0, 0.75, 0, 0.3, 1.5, 0.3);
+    // Slim casing and post, as in the photos: the black ends are narrow.
+    const edge = b.x0 * SCALE - 0.01;
+    piece(black, rootAt(edge - 0.045, ((b.z0 + b.z1) / 2) * SCALE, 0), 0, top / 2, 0, 0.09, top, depth + 0.06);
+    piece(black, rootAt(edge - 0.1, zMid * SCALE, 0), 0, 0.75, 0, 0.2, 1.5, 0.2);
+    spots.posts.push({ row, x: edge - 0.1, z: zMid * SCALE, half: 0.1 });
   });
+  return spots;
 }
 
 function addArmchairs(batches, materials, fixtures) {
@@ -304,18 +312,6 @@ function addBackWall(scene, walls, cfg, materials, fixtures, tex) {
     scene.add(face);
   }
 
-  const office = find("office");
-  if (office) {
-    const cx = (office.x + office.w / 2) * SCALE;
-    const z = zWall + 0.03;
-    box(group, materials.trimWhite, cx, 0.58, z, 0.98, 1.16, 0.05);
-    box(group, materials.doorWhite, cx, 0.57, z + 0.02, 0.86, 1.12, 0.04);
-    const knob = new Mesh(new SphereGeometry(0.03, 10, 8), materials.chrome);
-    knob.position.set(cx + 0.33, 0.52, z + 0.06);
-    group.add(knob);
-    box(group, materials.paper, cx, 0.9, z + 0.045, 0.14, 0.18, 0.005);
-  }
-
   // Back door, black, left of the right wall dryer bank.
   const doorX = 830 * SCALE;
   box(group, materials.trimWhite, doorX, 0.58, zWall + 0.03, 0.74, 1.16, 0.05);
@@ -328,10 +324,10 @@ function addFan(walls, cfg, materials, xUnits, phase) {
   const x = xUnits * SCALE;
   const z = cfg.inner.minZ;
   const post = new Mesh(new BoxGeometry(0.07, 0.42, 0.04), materials.black);
-  post.position.set(x, 1.15 + 0.21, z + 0.03);
+  post.position.set(x, 1.62 + 0.21, z + 0.03);
   group.add(post);
   const pivot = new Group();
-  pivot.position.set(x, 1.62, z + 0.1);
+  pivot.position.set(x, 2.1, z + 0.1);
   group.add(pivot);
   const collar = new Mesh(new CylinderGeometry(0.035, 0.035, 0.07, 10), materials.black);
   pivot.add(collar);
@@ -589,7 +585,7 @@ function addWallLogo(walls, cfg, fixtures, tex) {
   const zc = ((Math.min.apply(null, chairs.map((c) => c.y)) + Math.max.apply(null, chairs.map((c) => c.y + c.h))) / 2) * SCALE;
   const logo = new Mesh(new PlaneGeometry(1.08, 1.08 * 287 / 512), tex.logo);
   logo.rotation.y = Math.PI / 2;
-  logo.position.set(cfg.inner.minX + 0.004, 0.82, zc);
+  logo.position.set(cfg.inner.minX + 0.004, 1.62, zc);
   walls.left.add(logo);
 }
 
@@ -818,13 +814,20 @@ export function addStoreDetails(scene, options) {
     extra.push({ x0: b.x1 + 6, x1: b.x1 + 86, z0: b.z0 - 4, z1: b.z1 + 4 });
   }
   addMats(batches, materials, runnerMats(machines, floor, extra));
-  addIslandBlack(batches, materials, machines);
+  const islandSpots = addIslandBlack(batches, materials, machines);
   addArmchairs(batches, materials, fixtures);
   addWallChairs(batches, materials, fixtures, cfg);
   const made = commit(scene, batches);
 
   addOverheadLight(scene, cfg, options.quality);
   addBackWall(scene, walls, cfg, materials, fixtures, tex);
+  addBackWallDecor(walls.back, cfg, fixtures);
+  addWallMurals(walls, cfg);
+  addCounterNotch(scene, fixtures, cfg);
+  islandSpots.posts.forEach((post) => addExtinguisher(scene, { x: post.x, y: 1.0, z: post.z + post.half + 0.05, yaw: 0 }));
+  const bulk = islandSpots.bulkheads.find((item) => item.row === "middle-island") || islandSpots.bulkheads[0];
+  if (bulk) addWetFloorSign(scene, { x: bulk.x, y: bulk.top, z: bulk.z, yaw: 0.35 });
+  const exit = addExitSign(walls.front, cfg);
   const fans = [addFan(walls, cfg, materials, 108, 0), addFan(walls, cfg, materials, 770, 2.1)];
   const tv = addCornerTv(scene, cfg, materials, machines);
   const paneSmall = cfg.panes[cfg.panes.length - 1];
@@ -845,6 +848,7 @@ export function addStoreDetails(scene, options) {
       fans.forEach((fan) => fan.tick(t));
       tv.tick(t);
       neon.tick(t);
+      exit.tick(t);
       props.tick(t);
     }
   };

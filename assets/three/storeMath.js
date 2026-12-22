@@ -1,6 +1,8 @@
 import { Object3D, Quaternion, Vector3 } from "../vendor/three.min.js";
 
 export const SCALE = 0.01;
+// Width (in diagram units) of the notch cut out of the counter at the wall end.
+export const COUNTER_NOTCH = 62;
 
 const dummy = new Object3D();
 const look = new Vector3();

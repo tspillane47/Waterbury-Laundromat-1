@@ -173,22 +173,22 @@ function addAirConditioner(parent, materials, lights, x, y, z, w, h, slats) {
 function addAcUnits(walls, cfg, materials, zFront, zBack) {
   const x = cfg.inner.minX;
   const lights = [];
-  addAirConditioner(walls.left, materials, lights, x, 0.86, zFront * SCALE, 0.7, 0.4, 7);
-  addAirConditioner(walls.left, materials, lights, x, 0.84, zBack * SCALE, 0.56, 0.44, 6);
+  addAirConditioner(walls.left, materials, lights, x, 1.66, zFront * SCALE, 0.7, 0.4, 7);
+  addAirConditioner(walls.left, materials, lights, x, 1.62, zBack * SCALE, 0.56, 0.44, 6);
   // Power cord from the back unit down to an outlet, and a small dome camera.
   const cord = new Mesh(new BoxGeometry(0.012, 0.4, 0.012), materials.acFrame);
-  cord.position.set(x + 0.008, 0.44, zBack * SCALE + 0.36);
+  cord.position.set(x + 0.008, 1.2, zBack * SCALE + 0.36);
   walls.left.add(cord);
   const dome = new Mesh(new SphereGeometry(0.06, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), materials.acFrame);
   dome.rotation.z = -Math.PI / 2;
-  dome.position.set(x + 0.04, 1.02, (zFront - 120) * SCALE);
+  dome.position.set(x + 0.04, 1.95, (zFront - 120) * SCALE);
   walls.left.add(dome);
   const base = new Mesh(new CylinderGeometry(0.07, 0.07, 0.025, 14), materials.acFrame);
   base.rotation.z = Math.PI / 2;
-  base.position.set(x + 0.014, 1.02, (zFront - 120) * SCALE);
+  base.position.set(x + 0.014, 1.95, (zFront - 120) * SCALE);
   walls.left.add(base);
   const eye = new Mesh(new SphereGeometry(0.02, 8, 6), materials.black);
-  eye.position.set(x + 0.075, 1.02, (zFront - 120) * SCALE);
+  eye.position.set(x + 0.075, 1.95, (zFront - 120) * SCALE);
   walls.left.add(eye);
   return lights;
 }
@@ -223,10 +223,10 @@ function addLostAndFound(batches, materials, walls, cfg, zUnits, plate) {
   // Sign on the wall above, white on black.
   const sign = new Mesh(new PlaneGeometry(0.66, 0.15), plate);
   sign.rotation.y = Math.PI / 2;
-  sign.position.set(wall + 0.012, 0.62, z);
+  sign.position.set(wall + 0.012, 1.18, z);
   walls.left.add(sign);
   const rim = new Mesh(new BoxGeometry(0.014, 0.17, 0.68), materials.black);
-  rim.position.set(wall + 0.006, 0.62, z);
+  rim.position.set(wall + 0.006, 1.18, z);
   walls.left.add(rim);
 }
 
