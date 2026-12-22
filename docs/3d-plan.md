@@ -356,3 +356,4 @@ Soft light pools on the floor where ceiling strips would be, and gentle shade al
 - Two laundry sacks with drawstrings lean on the counter (`models/counterExtras.js`). Teal bowl of change and dollar bills at the north end of the counter.
 - Counter props were sitting 3 cm into the counter top; fixed.
 - Needs owner check: which end of the counter the change bowl belongs on.
+- Laundry sacks moved behind the counter. Two black bill acceptors on the change machine, each with a tiny neon green button that blinks only while interacting (`addBillAcceptors` in `models/counterExtras.js`).

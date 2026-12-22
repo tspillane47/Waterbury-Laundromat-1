@@ -9,6 +9,7 @@ import {
   CanvasTexture,
   SRGBColorSpace,
   MeshStandardMaterial,
+  MeshBasicMaterial,
   DoubleSide
 } from "../../vendor/three.min.js";
 import { SCALE } from "../storeMath.js";
@@ -174,13 +175,69 @@ function addChangeBowl(scene, spot) {
 export function addCounterExtras(scene, fixtures) {
   const c = fixtures.find((item) => item.kind === "counter");
   if (!c) return;
-  const longRight = (c.x + c.shortW) * SCALE;
+  const longLeft = (c.x + c.shortW - c.longW) * SCALE;
   const longCx = (c.x + c.shortW - c.longW / 2) * SCALE;
   addChangeBowl(scene, { x: longCx + 0.2, z: (c.y + 30) * SCALE });
   const cream = fabric("#d9cdb0", "#c4b793");
   const blue = fabric("#2f5f9e", "#244b80");
   const rope = std(0xf0ece0, 0.8, 0);
   const rope2 = std(0xd8d2c0, 0.8, 0);
-  addSack(scene, { x: longRight + 0.3, z: (c.y + 215) * SCALE, yaw: 0 }, cream, rope2, true);
-  addSack(scene, { x: longRight + 0.28, z: (c.y + 268) * SCALE, yaw: 0.5 }, blue, rope, false);
+  addSack(scene, { x: longLeft - 0.3, z: (c.y + 150) * SCALE, yaw: Math.PI }, cream, rope2, true);
+  addSack(scene, { x: longLeft - 0.28, z: (c.y + 205) * SCALE, yaw: Math.PI + 0.45 }, blue, rope, false);
+}
+
+function greenHalo() {
+  return canvasTex(64, 64, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    g.addColorStop(0, "rgba(90,255,40,1)");
+    g.addColorStop(0.35, "rgba(60,255,30,0.4)");
+    g.addColorStop(1, "rgba(40,255,20,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+// Two black bill acceptors on the front of the change machine, each with a tiny
+// neon green button that blinks.
+export function addBillAcceptors(scene, cfg, fixtures) {
+  const change = fixtures.find((item) => item.id === "change");
+  if (!change) return { tick() {} };
+  const cx = (change.x + change.w / 2) * SCALE;
+  const faceZ = cfg.inner.minZ + 0.1 + 0.072;
+  const body = new MeshStandardMaterial({ color: 0x131518, roughness: 0.45, metalness: 0.3 });
+  const bezel = new MeshStandardMaterial({ color: 0x2b2f34, roughness: 0.4, metalness: 0.4 });
+  const slotMat = new MeshStandardMaterial({ color: 0x030304, roughness: 0.9 });
+  const buttons = [];
+  [-0.15, 0.15].forEach((dx, i) => {
+    const g = new Group();
+    g.position.set(cx + dx, 0.7, faceZ + 0.024);
+    const unit = new Mesh(new BoxGeometry(0.15, 0.085, 0.048), body);
+    g.add(unit);
+    const plate = new Mesh(new BoxGeometry(0.12, 0.036, 0.006), bezel);
+    plate.position.set(-0.008, 0.008, 0.026);
+    g.add(plate);
+    const slot = new Mesh(new BoxGeometry(0.09, 0.008, 0.004), slotMat);
+    slot.position.set(-0.008, 0.008, 0.03);
+    g.add(slot);
+    const mat = new MeshBasicMaterial({ color: 0x39ff14, toneMapped: false });
+    const button = new Mesh(new CylinderGeometry(0.0055, 0.0055, 0.006, 10), mat);
+    button.rotation.x = Math.PI / 2;
+    button.position.set(0.055, -0.026, 0.026);
+    g.add(button);
+    const haloMat = new MeshBasicMaterial({ map: greenHalo(), transparent: true, depthWrite: false, toneMapped: false, blending: 2, side: DoubleSide });
+    const halo = new Mesh(new PlaneGeometry(0.05, 0.05), haloMat);
+    halo.position.set(0.055, -0.026, 0.03);
+    g.add(halo);
+    buttons.push({ mat, haloMat, phase: i * 0.9 });
+    scene.add(g);
+  });
+  return {
+    tick(t) {
+      buttons.forEach((b) => {
+        const on = Math.sin(t * 5.2 + b.phase) > 0.15;
+        b.mat.color.setHex(on ? 0x39ff14 : 0x0b3a07);
+        b.haloMat.opacity = on ? 0.95 : 0.0;
+      });
+    }
+  };
 }

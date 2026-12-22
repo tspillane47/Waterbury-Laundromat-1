@@ -22,7 +22,7 @@ import { unitBox } from "./geos.js";
 import { createInstances, flush } from "./instanceUtil.js";
 import { addProps } from "./props.js";
 import { addExtinguisher, addWetFloorSign, addExitSign, addCounterNotch } from "./safety.js";
-import { addCounterExtras } from "./counterExtras.js";
+import { addCounterExtras, addBillAcceptors } from "./counterExtras.js";
 import { addBackWallDecor, addWallMurals } from "./wallArt.js";
 import { createSurfTv } from "./tvSurf.js";
 import { addSpiderPlant } from "./spiderPlant.js";
@@ -827,6 +827,7 @@ export function addStoreDetails(scene, options) {
   addWallMurals(walls, cfg);
   addCounterNotch(scene, fixtures, cfg);
   addCounterExtras(scene, fixtures);
+  const bills = addBillAcceptors(scene, cfg, fixtures);
   islandSpots.posts.forEach((post) => addExtinguisher(scene, { x: post.x, y: 1.0, z: post.z + post.half + 0.05, yaw: 0 }));
   const bulk = islandSpots.bulkheads.find((item) => item.row === "middle-island") || islandSpots.bulkheads[0];
   if (bulk) addWetFloorSign(scene, { x: bulk.x, y: bulk.top, z: bulk.z, yaw: 0.35 });
@@ -852,6 +853,7 @@ export function addStoreDetails(scene, options) {
       tv.tick(t);
       neon.tick(t);
       exit.tick(t);
+      bills.tick(t);
       props.tick(t);
     }
   };
